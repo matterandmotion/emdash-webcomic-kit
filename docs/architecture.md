@@ -232,7 +232,7 @@ A small, tree-shakeable library that gets bundled into each plugin. It contains:
    - whether `publishedAt` is within the last N hours, so a back catalogue that's imported or republished doesn't trigger a mass email;
    - whether the collection and series are configured for notifications.
 2. It then queues the send.
-3. A cron drains the queue in batches through an email-provider adapter (Resend, Postmark, Brevo, Amazon SES or Mailgun) over `ctx.http`. The provider API carries `List-Unsubscribe` and `List-Unsubscribe-Post` headers, which `ctx.email` can't set.
+3. A cron drains the queue in batches through an email-provider adapter over `ctx.http`. **Resend** is the default and the first adapter (D19). Postmark, Brevo, Amazon SES and Mailgun can follow behind the same interface. The provider API carries `List-Unsubscribe` and `List-Unsubscribe-Post` headers, which `ctx.email` can't set.
 4. Before sending, it checks the entry is still published.
 
 **Safety net**
@@ -314,7 +314,9 @@ A small, tree-shakeable library that gets bundled into each plugin. It contains:
 - **Seed.** Merged from the package fragments plus the site's own fields ([§6](#6-content-contract)). It includes a `posts` collection for news.
 - **Pages.**
   - Home, with a choice of layouts: latest page, latest page plus news, or a series grid.
-  - `/comic/[series]/[number]` (published) and `/early/[series]/[number]` (early access, always `no-store`).
+  - `/[series]/[slug]` (published) and `/early/[series]/[slug]` (early access, always `no-store`) (D18).
+    - Series slugs can't take top-level route names (`early`, `feed.xml`, `account`, `sign-in`, `support`, `search`, `archive`, `cast`, `_emdash`, …). `emdash-series` validates against a reserved list that the template provides.
+    - A comic URL with the wrong series slug redirects to the correct one.
   - Archives: thumbnail, list, calendar and by chapter.
   - Series, chapter, cast, character and tag pages.
   - Search, served by a template endpoint over published content, including `transcript_text`.
@@ -463,11 +465,11 @@ Supporters reach these entries only through `/early/...`, which the template ser
 ```mermaid
 sequenceDiagram
   actor Reader
-  participant Page as Template /early/[series]/[number]
+  participant Page as Template /early/[series]/[slug]
   participant Pay as emdash-payments (hub)
   participant Rel as emdash-releases (hub)
 
-  Reader->>Page: GET /early/main/142
+  Reader->>Page: GET /early/main/the-lighthouse
   Page->>Page: response is Cache-Control: private, no-store (always)
   alt no signed-in user
     Page-->>Reader: "Supporters read this early" + sign-in / support CTA
@@ -476,7 +478,7 @@ sequenceDiagram
     alt not entitled
       Page-->>Reader: locked page + support CTA
     else entitled
-      Page->>Rel: handlePluginApiRoute(gated/entry, series, number)
+      Page->>Rel: handlePluginApiRoute(gated/entry, series, slug)
       Rel-->>Page: entry + latest draft revision (only if early_access_at <= now)
       Page-->>Reader: full page
     end
@@ -484,9 +486,9 @@ sequenceDiagram
 ```
 
 What happens around that path:
-- **Release.** At the scheduled time, core publishes the entry. It then appears at `/comic/...`, and `/early/...` redirects there.
+- **Release.** At the scheduled time, core publishes the entry. It then appears at `/<series>/<slug>`, and `/early/...` redirects there.
 - **Notifications.** `notify` reacts to that publish, so emails go out at public release.
-- **Listings.** Archives and the home page show "coming soon to supporters" teasers from `releases` `gated/list` only if the template chooses to. By default they show nothing until release.
+- **Listings.** Public archives and the home page show **no teasers** (D20): an entry is invisible to the public until its release. `releases` `gated/list` only feeds the supporters' own early-access page, which is gated like `/early/*`.
 - **Images.** Early-access images are served only inside `no-store` supporter renders. The reader guard closes the media API and the admin to readers, and media keys are unguessable ULIDs. Real protection comes with `emdash-protected-media`.
 
 ### 7.3 Becoming a supporter with Stripe
@@ -797,12 +799,11 @@ The phases are ordered by dependency rather than by calendar. One date shapes th
 
 ## 15. Open questions
 
-1. **Plugin ID prefix.** `mm-<name>` is short but opaque. `matterandmotion-<name>` reads more clearly in webhook URLs. This needs deciding before the first publish.
-2. **URL scheme.** `/comic/<series>/<number>` is stable and numeric. `/<series>/<slug>` is more readable. Redirects can cover either.
-3. **Default email provider for `emdash-notify` docs.** Resend, Brevo (has a free tier) or Amazon SES?
-4. **Patron-only early-access emails.** These would join `notify` subscribers with `payments` grants. Options are a template-side cron or a later signed hub. To be designed in phase 2.
-5. **Single series vs multiple series.** The model supports many. Should the template's default UX hide series until a second one exists?
-6. **Teasers in listings.** Should archives show "coming soon to supporters" entries by default, or show nothing until release?
+Resolved on 2026-12-01: plugin ID prefix `mm-` (§12), URL scheme `/<series>/<slug>` (D18), Resend as the default email provider (D19), no teasers in public listings (D20).
+
+1. **Monorepo or separate repos for the shared packages (D2).** Under review before phase 0 starts.
+2. **Patron-only early-access emails.** These would join `notify` subscribers with `payments` grants. Options are a template-side cron or a later signed hub. To be designed in phase 2.
+3. **Single series vs multiple series.** The model supports many. Should the template's default UX hide series until a second one exists?
 
 ---
 
@@ -827,3 +828,6 @@ The phases are ordered by dependency rather than by calendar. One date shapes th
 | D15 | Long webtoon images are stored as segments of at most 4000 px | Cloudflare skips transforms above 4000 px | Serving originals |
 | D16 | The template's reader guard blocks the media API, MCP and the admin for readers | Subscribers hold `media:read`; readers don't belong in the admin | Leaving core defaults |
 | D17 | Pure-JS MD5 and a constant-time compare in the toolkit are the main crypto implementations | Node's WebCrypto lacks MD5 and `timingSafeEqual`; plugin-cli rejects `node:*` | Runtime feature detection with a `node:crypto` fallback |
+| D18 | Comic URLs are `/<series>/<slug>`; early access is `/early/<series>/<slug>` | Readable, shareable URLs. Series slugs are checked against reserved route names. | `/comic/<series>/<number>` |
+| D19 | Resend is the default and first email provider for `emdash-notify` | Easiest to set up; others can follow behind the same adapter interface | Brevo, Amazon SES |
+| D20 | No early-access teasers in public listings | An entry stays invisible to the public until release; nothing to leak or keep in sync | "Coming soon to supporters" cards |
