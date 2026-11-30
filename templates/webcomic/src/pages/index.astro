@@ -1,0 +1,37 @@
+---
+// Home: the latest comic across all series, the series list and recent news.
+import { getEmDashCollection } from "emdash";
+import ComicView from "../components/ComicView.astro";
+import SeriesNav from "../components/SeriesNav.astro";
+import Base from "../layouts/Base.astro";
+import { getLatestComic, getSeries } from "../lib/comics";
+
+const { comic, cacheHint } = await getLatestComic();
+if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
+const series = comic ? (await getSeries(comic.series)).series : undefined;
+const { entries: news } = await getEmDashCollection("posts", {
+	orderBy: { published_at: "desc" },
+	limit: 3,
+});
+---
+
+<Base title="Latest comic" description="The latest comic and news">
+	<main>
+		<SeriesNav current={comic?.series} />
+		{comic ? <ComicView comic={comic} seriesTitle={series?.title} /> : <p class="frame">No comics yet.</p>}
+		{
+			news.length > 0 && (
+				<section class="frame news" aria-labelledby="news-heading">
+					<h2 id="news-heading">News</h2>
+					<ul>
+						{news.map((post) => (
+							<li>
+								<a href={`/posts/${post.data.slug}`}>{post.data.title}</a>
+							</li>
+						))}
+					</ul>
+				</section>
+			)
+		}
+	</main>
+</Base>

@@ -1,0 +1,1208 @@
+{
+	"$schema": "https://emdashcms.com/seed.schema.json",
+	"version": "1",
+	"meta": {
+		"name": "Webcomic",
+		"description": "A webcomic with series, chapters, cast and news",
+		"author": "Matter & Motion"
+	},
+	"settings": {
+		"title": "The Lighthouse",
+		"tagline": "A demo webcomic built with EmDash Webcomic Kit"
+	},
+	"collections": [
+		{
+			"slug": "posts",
+			"label": "News",
+			"labelSingular": "News post",
+			"urlPattern": "/posts/{slug}",
+			"supports": ["drafts", "revisions", "preview", "search", "seo"],
+			"commentsEnabled": true,
+			"fields": [
+				{
+					"slug": "title",
+					"label": "Title",
+					"type": "string",
+					"required": true,
+					"searchable": true
+				},
+				{
+					"slug": "featured_image",
+					"label": "Featured Image",
+					"type": "image"
+				},
+				{
+					"slug": "content",
+					"label": "Content",
+					"type": "portableText",
+					"searchable": true
+				},
+				{
+					"slug": "excerpt",
+					"label": "Excerpt",
+					"type": "text"
+				}
+			]
+		},
+		{
+			"slug": "pages",
+			"label": "Pages",
+			"labelSingular": "Page",
+			"urlPattern": "/pages/{slug}",
+			"supports": ["drafts", "revisions", "preview", "search", "seo"],
+			"fields": [
+				{
+					"slug": "title",
+					"label": "Title",
+					"type": "string",
+					"required": true,
+					"searchable": true
+				},
+				{
+					"slug": "content",
+					"label": "Content",
+					"type": "portableText",
+					"searchable": true
+				}
+			]
+		},
+		{
+			"slug": "series",
+			"label": "Series",
+			"labelSingular": "Series",
+			"urlPattern": "/{slug}",
+			"supports": ["drafts", "revisions", "seo"],
+			"fields": [
+				{
+					"slug": "title",
+					"label": "Title",
+					"type": "string",
+					"required": true,
+					"searchable": true
+				},
+				{
+					"slug": "synopsis",
+					"label": "Synopsis",
+					"type": "portableText"
+				},
+				{
+					"slug": "series_status",
+					"label": "Series status",
+					"type": "select",
+					"validation": {
+						"options": ["ongoing", "complete", "hiatus"]
+					}
+				},
+				{
+					"slug": "sort_order",
+					"label": "Sort order",
+					"type": "integer",
+					"indexed": true
+				},
+				{
+					"slug": "cover",
+					"label": "Cover",
+					"type": "image"
+				},
+				{
+					"slug": "reading_direction",
+					"label": "Reading direction",
+					"type": "select",
+					"validation": {
+						"options": ["ltr", "rtl", "vertical"]
+					}
+				},
+				{
+					"slug": "rating",
+					"label": "Rating",
+					"type": "select",
+					"validation": {
+						"options": ["all-ages", "teen", "mature"]
+					}
+				},
+				{
+					"slug": "credits",
+					"label": "Credits",
+					"type": "repeater",
+					"validation": {
+						"subFields": [
+							{
+								"slug": "name",
+								"label": "Name",
+								"type": "string"
+							},
+							{
+								"slug": "role",
+								"label": "Role",
+								"type": "string"
+							}
+						]
+					}
+				},
+				{
+					"slug": "early_access_days",
+					"label": "Early access days",
+					"type": "integer"
+				},
+				{
+					"slug": "early_access_tier",
+					"label": "Early access tier",
+					"type": "string"
+				},
+				{
+					"slug": "members_only",
+					"label": "Members only",
+					"type": "boolean"
+				}
+			]
+		},
+		{
+			"slug": "chapters",
+			"label": "Chapters",
+			"labelSingular": "Chapter",
+			"supports": ["drafts", "revisions"],
+			"fields": [
+				{
+					"slug": "title",
+					"label": "Title",
+					"type": "string",
+					"required": true,
+					"searchable": true
+				},
+				{
+					"slug": "series",
+					"label": "Series",
+					"type": "string",
+					"required": true,
+					"indexed": true
+				},
+				{
+					"slug": "number",
+					"label": "Number",
+					"type": "integer",
+					"indexed": true
+				},
+				{
+					"slug": "summary",
+					"label": "Summary",
+					"type": "text"
+				},
+				{
+					"slug": "cover",
+					"label": "Cover",
+					"type": "image"
+				},
+				{
+					"slug": "part",
+					"label": "Part",
+					"type": "string"
+				}
+			]
+		},
+		{
+			"slug": "comics",
+			"label": "Comics",
+			"labelSingular": "Comic",
+			"urlPattern": "/comic/{slug}",
+			"supports": ["drafts", "revisions", "preview", "search", "seo"],
+			"commentsEnabled": true,
+			"fields": [
+				{
+					"slug": "title",
+					"label": "Title",
+					"type": "string",
+					"required": true,
+					"searchable": true
+				},
+				{
+					"slug": "series",
+					"label": "Series",
+					"type": "string",
+					"required": true,
+					"indexed": true
+				},
+				{
+					"slug": "chapter",
+					"label": "Chapter",
+					"type": "string",
+					"indexed": true
+				},
+				{
+					"slug": "number",
+					"label": "Number",
+					"type": "integer",
+					"indexed": true
+				},
+				{
+					"slug": "pages",
+					"label": "Pages",
+					"type": "repeater",
+					"validation": {
+						"minItems": 1,
+						"subFields": [
+							{
+								"slug": "image",
+								"label": "Image",
+								"type": "image"
+							},
+							{
+								"slug": "alt",
+								"label": "Alt text",
+								"type": "string"
+							},
+							{
+								"slug": "transcript",
+								"label": "Transcript",
+								"type": "text"
+							},
+							{
+								"slug": "hovertext",
+								"label": "Hover text",
+								"type": "string"
+							}
+						]
+					}
+				},
+				{
+					"slug": "transcript_text",
+					"label": "Transcript (search)",
+					"type": "text",
+					"searchable": true
+				},
+				{
+					"slug": "thumbnail",
+					"label": "Thumbnail",
+					"type": "image"
+				},
+				{
+					"slug": "notes",
+					"label": "Creator notes",
+					"type": "portableText"
+				},
+				{
+					"slug": "buy_print_url",
+					"label": "Buy print URL",
+					"type": "url"
+				},
+				{
+					"slug": "buy_original_url",
+					"label": "Buy original URL",
+					"type": "url"
+				},
+				{
+					"slug": "early_access_at",
+					"label": "Early access from",
+					"type": "datetime",
+					"indexed": true
+				},
+				{
+					"slug": "access_tier",
+					"label": "Access tier",
+					"type": "string"
+				},
+				{
+					"slug": "members_only",
+					"label": "Members only",
+					"type": "boolean"
+				}
+			]
+		},
+		{
+			"slug": "cast",
+			"label": "Cast",
+			"labelSingular": "Character",
+			"supports": ["drafts", "revisions"],
+			"fields": [
+				{
+					"slug": "title",
+					"label": "Name",
+					"type": "string",
+					"required": true,
+					"searchable": true
+				},
+				{
+					"slug": "portrait",
+					"label": "Portrait",
+					"type": "image"
+				},
+				{
+					"slug": "bio",
+					"label": "Bio",
+					"type": "portableText"
+				},
+				{
+					"slug": "series",
+					"label": "Series",
+					"type": "string",
+					"indexed": true
+				},
+				{
+					"slug": "first_appearance",
+					"label": "First appearance (number)",
+					"type": "integer"
+				}
+			]
+		}
+	],
+	"taxonomies": [
+		{
+			"name": "category",
+			"label": "Categories",
+			"labelSingular": "Category",
+			"hierarchical": true,
+			"collections": ["posts"],
+			"terms": [
+				{
+					"slug": "development",
+					"label": "Development"
+				},
+				{
+					"slug": "design",
+					"label": "Design"
+				},
+				{
+					"slug": "notes",
+					"label": "Notes"
+				}
+			]
+		},
+		{
+			"name": "tag",
+			"label": "Tags",
+			"labelSingular": "Tag",
+			"hierarchical": false,
+			"collections": ["posts"],
+			"terms": [
+				{
+					"slug": "webdev",
+					"label": "Web Development"
+				},
+				{
+					"slug": "opinion",
+					"label": "Opinion"
+				},
+				{
+					"slug": "tools",
+					"label": "Tools"
+				},
+				{
+					"slug": "creativity",
+					"label": "Creativity"
+				}
+			]
+		},
+		{
+			"name": "characters",
+			"label": "Characters",
+			"labelSingular": "Character",
+			"hierarchical": false,
+			"collections": ["comics"],
+			"terms": [
+				{
+					"slug": "mara",
+					"label": "Mara"
+				},
+				{
+					"slug": "the-keeper",
+					"label": "The Keeper"
+				},
+				{
+					"slug": "dev",
+					"label": "Dev"
+				}
+			]
+		},
+		{
+			"name": "locations",
+			"label": "Locations",
+			"labelSingular": "Location",
+			"hierarchical": false,
+			"collections": ["comics"],
+			"terms": [
+				{
+					"slug": "lighthouse",
+					"label": "The lighthouse"
+				},
+				{
+					"slug": "diner",
+					"label": "The diner"
+				}
+			]
+		},
+		{
+			"name": "comic_tags",
+			"label": "Comic tags",
+			"labelSingular": "Comic tag",
+			"hierarchical": false,
+			"collections": ["comics"],
+			"terms": []
+		},
+		{
+			"name": "content_warnings",
+			"label": "Content warnings",
+			"labelSingular": "Content warning",
+			"hierarchical": false,
+			"collections": ["comics"],
+			"terms": [
+				{
+					"slug": "peril",
+					"label": "Peril"
+				}
+			]
+		}
+	],
+	"menus": [
+		{
+			"name": "primary",
+			"label": "Primary Navigation",
+			"items": [
+				{
+					"type": "custom",
+					"label": "Latest",
+					"url": "/"
+				},
+				{
+					"type": "custom",
+					"label": "Archive",
+					"url": "/archive"
+				},
+				{
+					"type": "custom",
+					"label": "News",
+					"url": "/posts"
+				},
+				{
+					"type": "custom",
+					"label": "About",
+					"url": "/pages/about"
+				}
+			]
+		}
+	],
+	"widgetAreas": [
+		{
+			"name": "sidebar",
+			"label": "Sidebar",
+			"description": "Widget area displayed on single post pages",
+			"widgets": [
+				{
+					"type": "component",
+					"componentId": "core:search",
+					"title": "Search"
+				},
+				{
+					"type": "component",
+					"componentId": "core:categories",
+					"title": "Categories"
+				},
+				{
+					"type": "component",
+					"componentId": "core:tags",
+					"title": "Tags"
+				},
+				{
+					"type": "component",
+					"componentId": "core:recent-posts",
+					"title": "Recent Posts",
+					"props": {
+						"count": 5,
+						"showDate": true
+					}
+				},
+				{
+					"type": "component",
+					"componentId": "core:archives",
+					"title": "Archives",
+					"props": {
+						"type": "monthly",
+						"limit": 6
+					}
+				}
+			]
+		},
+		{
+			"name": "footer",
+			"label": "Footer",
+			"description": "Widget area displayed in the site footer",
+			"widgets": [
+				{
+					"type": "content",
+					"title": "About",
+					"content": [
+						{
+							"_type": "block",
+							"style": "normal",
+							"children": [
+								{
+									"_type": "span",
+									"text": "A blog about software, design, and the occasional stray thought.",
+									"_key": "k1"
+								}
+							],
+							"_key": "k0"
+						}
+					]
+				}
+			]
+		}
+	],
+	"sections": [
+		{
+			"slug": "newsletter-signup",
+			"title": "Newsletter Signup",
+			"description": "A call-to-action block for newsletter subscriptions",
+			"keywords": ["newsletter", "subscribe", "email", "cta"],
+			"source": "theme",
+			"content": [
+				{
+					"_type": "block",
+					"style": "h3",
+					"children": [
+						{
+							"_type": "span",
+							"text": "Stay in the loop",
+							"_key": "k1"
+						}
+					],
+					"_key": "k0"
+				},
+				{
+					"_type": "block",
+					"style": "normal",
+					"children": [
+						{
+							"_type": "span",
+							"text": "Get notified when new posts are published. No spam, unsubscribe anytime.",
+							"_key": "k3"
+						}
+					],
+					"_key": "k2"
+				}
+			]
+		},
+		{
+			"slug": "about-author",
+			"title": "About the Author",
+			"description": "Brief author bio for use in posts or pages",
+			"keywords": ["author", "bio", "about"],
+			"source": "theme",
+			"content": [
+				{
+					"_type": "block",
+					"style": "normal",
+					"children": [
+						{
+							"_type": "span",
+							"text": "A software developer who writes about building things on the web. Based somewhere with good coffee and reliable internet.",
+							"_key": "k1"
+						}
+					],
+					"_key": "k0"
+				}
+			]
+		}
+	],
+	"content": {
+		"pages": [
+			{
+				"id": "about",
+				"slug": "about",
+				"status": "published",
+				"data": {
+					"title": "About",
+					"content": [
+						{
+							"_type": "block",
+							"style": "normal",
+							"_key": "a0",
+							"children": [
+								{
+									"_type": "span",
+									"text": "The Lighthouse and Night Shift are demo comics for EmDash Webcomic Kit. Their art is generated and dedicated to the public domain (CC0).",
+									"_key": "a0s"
+								}
+							]
+						}
+					]
+				}
+			}
+		],
+		"posts": [
+			{
+				"id": "news-welcome",
+				"slug": "welcome",
+				"status": "published",
+				"data": {
+					"title": "Welcome to The Lighthouse",
+					"excerpt": "A new comic updates every Monday and Thursday.",
+					"content": [
+						{
+							"_type": "block",
+							"style": "normal",
+							"_key": "w0",
+							"children": [
+								{
+									"_type": "span",
+									"text": "A new comic updates every Monday and Thursday.",
+									"_key": "w0s"
+								}
+							]
+						}
+					]
+				}
+			},
+			{
+				"id": "news-night-shift",
+				"slug": "night-shift-starts",
+				"status": "published",
+				"data": {
+					"title": "Night Shift starts",
+					"excerpt": "A second, shorter series.",
+					"content": [
+						{
+							"_type": "block",
+							"style": "normal",
+							"_key": "ns0",
+							"children": [
+								{
+									"_type": "span",
+									"text": "A second, shorter series about a diner at 3 a.m.",
+									"_key": "ns0s"
+								}
+							]
+						}
+					]
+				}
+			}
+		],
+		"series": [
+			{
+				"id": "series-the-lighthouse",
+				"slug": "the-lighthouse",
+				"status": "published",
+				"data": {
+					"title": "The Lighthouse",
+					"series_status": "ongoing",
+					"sort_order": 1,
+					"reading_direction": "ltr",
+					"rating": "all-ages",
+					"early_access_days": 7,
+					"early_access_tier": "supporter",
+					"members_only": false,
+					"synopsis": [
+						{
+							"_type": "block",
+							"style": "normal",
+							"_key": "sl0",
+							"children": [
+								{
+									"_type": "span",
+									"text": "Mara moves into an abandoned lighthouse and finds it isn't abandoned.",
+									"_key": "sl0s"
+								}
+							]
+						}
+					],
+					"cover": {
+						"$media": {
+							"file": "media/the-lighthouse-001-1.png",
+							"alt": "The Lighthouse cover",
+							"filename": "the-lighthouse-001-1.png"
+						}
+					},
+					"credits": [
+						{
+							"name": "Demo Artist",
+							"role": "Story and art"
+						}
+					]
+				}
+			},
+			{
+				"id": "series-night-shift",
+				"slug": "night-shift",
+				"status": "published",
+				"data": {
+					"title": "Night Shift",
+					"series_status": "ongoing",
+					"sort_order": 2,
+					"reading_direction": "ltr",
+					"rating": "all-ages",
+					"early_access_days": 0,
+					"members_only": false,
+					"synopsis": [
+						{
+							"_type": "block",
+							"style": "normal",
+							"_key": "sn0",
+							"children": [
+								{
+									"_type": "span",
+									"text": "A diner at 3 a.m. and the people who work there.",
+									"_key": "sn0s"
+								}
+							]
+						}
+					],
+					"cover": {
+						"$media": {
+							"file": "media/night-shift-001-1.png",
+							"alt": "Night Shift cover",
+							"filename": "night-shift-001-1.png"
+						}
+					},
+					"credits": [
+						{
+							"name": "Demo Artist",
+							"role": "Story and art"
+						}
+					]
+				}
+			}
+		],
+		"chapters": [
+			{
+				"id": "chapter-arrival",
+				"slug": "arrival",
+				"status": "published",
+				"data": {
+					"title": "Arrival",
+					"series": "the-lighthouse",
+					"number": 1,
+					"summary": "Mara arrives."
+				}
+			},
+			{
+				"id": "chapter-the-storm",
+				"slug": "the-storm",
+				"status": "published",
+				"data": {
+					"title": "The Storm",
+					"series": "the-lighthouse",
+					"number": 2,
+					"summary": "The storm hits."
+				}
+			},
+			{
+				"id": "chapter-first-night",
+				"slug": "first-night",
+				"status": "published",
+				"data": {
+					"title": "First Night",
+					"series": "night-shift",
+					"number": 1,
+					"summary": "Dev's first shift."
+				}
+			}
+		],
+		"comics": [
+			{
+				"id": "comic-the-lighthouse-1",
+				"slug": "a-light-on-the-hill",
+				"status": "published",
+				"data": {
+					"title": "A Light on the Hill",
+					"series": "the-lighthouse",
+					"chapter": "arrival",
+					"number": 1,
+					"pages": [
+						{
+							"image": {
+								"$media": {
+									"file": "media/the-lighthouse-001-1.png",
+									"alt": "The Lighthouse #1, page 1: three panels. A light on the hill. Nobody has lived there for years. Until tonight.",
+									"filename": "the-lighthouse-001-1.png"
+								}
+							},
+							"alt": "The Lighthouse #1, page 1: three panels. A light on the hill. Nobody has lived there for years. Until tonight.",
+							"transcript": "Panel 1: A light on the hill.\nPanel 2: Nobody has lived there for years.\nPanel 3: Until tonight.",
+							"hovertext": ""
+						}
+					],
+					"transcript_text": "Panel 1: A light on the hill.\nPanel 2: Nobody has lived there for years.\nPanel 3: Until tonight.",
+					"notes": [
+						{
+							"_type": "block",
+							"style": "normal",
+							"_key": "nthe1",
+							"children": [
+								{
+									"_type": "span",
+									"text": "Creator notes for #1.",
+									"_key": "nthe1s"
+								}
+							]
+						}
+					]
+				},
+				"taxonomies": {
+					"characters": ["mara"],
+					"locations": ["lighthouse"]
+				}
+			},
+			{
+				"id": "comic-the-lighthouse-2",
+				"slug": "the-keeper",
+				"status": "published",
+				"data": {
+					"title": "The Keeper",
+					"series": "the-lighthouse",
+					"chapter": "arrival",
+					"number": 2,
+					"pages": [
+						{
+							"image": {
+								"$media": {
+									"file": "media/the-lighthouse-002-1.png",
+									"alt": "The Lighthouse #2, page 1: three panels. A knock at the door. \"Who's there?\" Silence.",
+									"filename": "the-lighthouse-002-1.png"
+								}
+							},
+							"alt": "The Lighthouse #2, page 1: three panels. A knock at the door. \"Who's there?\" Silence.",
+							"transcript": "Panel 1: A knock at the door.\nPanel 2: \"Who's there?\"\nPanel 3: Silence.",
+							"hovertext": ""
+						},
+						{
+							"image": {
+								"$media": {
+									"file": "media/the-lighthouse-002-2.png",
+									"alt": "The Lighthouse #2, page 2: three panels. The door opens on its own. Footprints in the dust. Fresh ones.",
+									"filename": "the-lighthouse-002-2.png"
+								}
+							},
+							"alt": "The Lighthouse #2, page 2: three panels. The door opens on its own. Footprints in the dust. Fresh ones.",
+							"transcript": "Panel 1: The door opens on its own.\nPanel 2: Footprints in the dust.\nPanel 3: Fresh ones.",
+							"hovertext": ""
+						}
+					],
+					"transcript_text": "Panel 1: A knock at the door.\nPanel 2: \"Who's there?\"\nPanel 3: Silence.\n\nPanel 1: The door opens on its own.\nPanel 2: Footprints in the dust.\nPanel 3: Fresh ones.",
+					"notes": [
+						{
+							"_type": "block",
+							"style": "normal",
+							"_key": "nthe2",
+							"children": [
+								{
+									"_type": "span",
+									"text": "Creator notes for #2.",
+									"_key": "nthe2s"
+								}
+							]
+						}
+					]
+				},
+				"taxonomies": {
+					"characters": ["mara", "the-keeper"],
+					"locations": ["lighthouse"]
+				}
+			},
+			{
+				"id": "comic-the-lighthouse-3",
+				"slug": "fog",
+				"status": "published",
+				"data": {
+					"title": "Fog",
+					"series": "the-lighthouse",
+					"chapter": "arrival",
+					"number": 3,
+					"pages": [
+						{
+							"image": {
+								"$media": {
+									"file": "media/the-lighthouse-003-1.png",
+									"alt": "The Lighthouse #3, page 1: three panels. The fog rolls in. The lamp still turns. Someone is winding it.",
+									"filename": "the-lighthouse-003-1.png"
+								}
+							},
+							"alt": "The Lighthouse #3, page 1: three panels. The fog rolls in. The lamp still turns. Someone is winding it.",
+							"transcript": "Panel 1: The fog rolls in.\nPanel 2: The lamp still turns.\nPanel 3: Someone is winding it.",
+							"hovertext": ""
+						}
+					],
+					"transcript_text": "Panel 1: The fog rolls in.\nPanel 2: The lamp still turns.\nPanel 3: Someone is winding it.",
+					"notes": [
+						{
+							"_type": "block",
+							"style": "normal",
+							"_key": "nthe3",
+							"children": [
+								{
+									"_type": "span",
+									"text": "Creator notes for #3.",
+									"_key": "nthe3s"
+								}
+							]
+						}
+					]
+				},
+				"taxonomies": {
+					"characters": ["the-keeper"],
+					"locations": ["lighthouse"]
+				}
+			},
+			{
+				"id": "comic-the-lighthouse-4",
+				"slug": "first-wave",
+				"status": "published",
+				"data": {
+					"title": "First Wave",
+					"series": "the-lighthouse",
+					"chapter": "the-storm",
+					"number": 4,
+					"pages": [
+						{
+							"image": {
+								"$media": {
+									"file": "media/the-lighthouse-004-1.png",
+									"alt": "The Lighthouse #4, page 1: three panels. The storm arrives. The first wave hits the rocks. The light goes out.",
+									"filename": "the-lighthouse-004-1.png"
+								}
+							},
+							"alt": "The Lighthouse #4, page 1: three panels. The storm arrives. The first wave hits the rocks. The light goes out.",
+							"transcript": "Panel 1: The storm arrives.\nPanel 2: The first wave hits the rocks.\nPanel 3: The light goes out.",
+							"hovertext": ""
+						}
+					],
+					"transcript_text": "Panel 1: The storm arrives.\nPanel 2: The first wave hits the rocks.\nPanel 3: The light goes out.",
+					"notes": [
+						{
+							"_type": "block",
+							"style": "normal",
+							"_key": "nthe4",
+							"children": [
+								{
+									"_type": "span",
+									"text": "Creator notes for #4.",
+									"_key": "nthe4s"
+								}
+							]
+						}
+					]
+				},
+				"taxonomies": {
+					"characters": ["mara"],
+					"locations": ["lighthouse"],
+					"content_warnings": ["peril"]
+				}
+			},
+			{
+				"id": "comic-the-lighthouse-5",
+				"slug": "down-the-stairs",
+				"status": "published",
+				"data": {
+					"title": "Down the Stairs",
+					"series": "the-lighthouse",
+					"chapter": "the-storm",
+					"number": 5,
+					"pages": [
+						{
+							"image": {
+								"$media": {
+									"file": "media/the-lighthouse-005-1.png",
+									"alt": "The Lighthouse #5, page 1: three panels. Down the spiral stairs. One step at a time. The sound of water.",
+									"filename": "the-lighthouse-005-1.png"
+								}
+							},
+							"alt": "The Lighthouse #5, page 1: three panels. Down the spiral stairs. One step at a time. The sound of water.",
+							"transcript": "Panel 1: Down the spiral stairs.\nPanel 2: One step at a time.\nPanel 3: The sound of water.",
+							"hovertext": ""
+						},
+						{
+							"image": {
+								"$media": {
+									"file": "media/the-lighthouse-005-2.png",
+									"alt": "The Lighthouse #5, page 2: three panels. The cellar is flooded. Something glints below. To be continued.",
+									"filename": "the-lighthouse-005-2.png"
+								}
+							},
+							"alt": "The Lighthouse #5, page 2: three panels. The cellar is flooded. Something glints below. To be continued.",
+							"transcript": "Panel 1: The cellar is flooded.\nPanel 2: Something glints below.\nPanel 3: To be continued.",
+							"hovertext": ""
+						}
+					],
+					"transcript_text": "Panel 1: Down the spiral stairs.\nPanel 2: One step at a time.\nPanel 3: The sound of water.\n\nPanel 1: The cellar is flooded.\nPanel 2: Something glints below.\nPanel 3: To be continued.",
+					"notes": [
+						{
+							"_type": "block",
+							"style": "normal",
+							"_key": "nthe5",
+							"children": [
+								{
+									"_type": "span",
+									"text": "Creator notes for #5.",
+									"_key": "nthe5s"
+								}
+							]
+						}
+					]
+				},
+				"taxonomies": {
+					"characters": ["mara"],
+					"locations": ["lighthouse"]
+				}
+			},
+			{
+				"id": "comic-night-shift-1",
+				"slug": "clock-in",
+				"status": "published",
+				"data": {
+					"title": "Clock In",
+					"series": "night-shift",
+					"chapter": "first-night",
+					"number": 1,
+					"pages": [
+						{
+							"image": {
+								"$media": {
+									"file": "media/night-shift-001-1.png",
+									"alt": "Night Shift #1, page 1: three panels. 11:58 p.m. The night manager waves. \"Same as always?\"",
+									"filename": "night-shift-001-1.png"
+								}
+							},
+							"alt": "Night Shift #1, page 1: three panels. 11:58 p.m. The night manager waves. \"Same as always?\"",
+							"transcript": "Panel 1: 11:58 p.m.\nPanel 2: The night manager waves.\nPanel 3: \"Same as always?\"",
+							"hovertext": ""
+						}
+					],
+					"transcript_text": "Panel 1: 11:58 p.m.\nPanel 2: The night manager waves.\nPanel 3: \"Same as always?\"",
+					"notes": [
+						{
+							"_type": "block",
+							"style": "normal",
+							"_key": "nnig1",
+							"children": [
+								{
+									"_type": "span",
+									"text": "Creator notes for #1.",
+									"_key": "nnig1s"
+								}
+							]
+						}
+					]
+				},
+				"taxonomies": {
+					"characters": ["dev"],
+					"locations": ["diner"]
+				}
+			},
+			{
+				"id": "comic-night-shift-2",
+				"slug": "coffee",
+				"status": "published",
+				"data": {
+					"title": "Coffee",
+					"series": "night-shift",
+					"chapter": "first-night",
+					"number": 2,
+					"pages": [
+						{
+							"image": {
+								"$media": {
+									"file": "media/night-shift-002-1.png",
+									"alt": "Night Shift #2, page 1: three panels. 3 a.m. coffee. It tastes like Tuesday. It is Thursday.",
+									"filename": "night-shift-002-1.png"
+								}
+							},
+							"alt": "Night Shift #2, page 1: three panels. 3 a.m. coffee. It tastes like Tuesday. It is Thursday.",
+							"transcript": "Panel 1: 3 a.m. coffee.\nPanel 2: It tastes like Tuesday.\nPanel 3: It is Thursday.",
+							"hovertext": ""
+						}
+					],
+					"transcript_text": "Panel 1: 3 a.m. coffee.\nPanel 2: It tastes like Tuesday.\nPanel 3: It is Thursday.",
+					"notes": [
+						{
+							"_type": "block",
+							"style": "normal",
+							"_key": "nnig2",
+							"children": [
+								{
+									"_type": "span",
+									"text": "Creator notes for #2.",
+									"_key": "nnig2s"
+								}
+							]
+						}
+					]
+				},
+				"taxonomies": {
+					"characters": ["dev"],
+					"locations": ["diner"]
+				}
+			}
+		],
+		"cast": [
+			{
+				"id": "cast-mara",
+				"slug": "mara",
+				"status": "published",
+				"data": {
+					"title": "Mara",
+					"series": "the-lighthouse",
+					"first_appearance": 1,
+					"bio": [
+						{
+							"_type": "block",
+							"style": "normal",
+							"_key": "cm0",
+							"children": [
+								{
+									"_type": "span",
+									"text": "New keeper of the lighthouse.",
+									"_key": "cm0s"
+								}
+							]
+						}
+					]
+				}
+			},
+			{
+				"id": "cast-the-keeper",
+				"slug": "the-keeper",
+				"status": "published",
+				"data": {
+					"title": "The Keeper",
+					"series": "the-lighthouse",
+					"first_appearance": 2,
+					"bio": [
+						{
+							"_type": "block",
+							"style": "normal",
+							"_key": "ck0",
+							"children": [
+								{
+									"_type": "span",
+									"text": "Nobody has seen his face.",
+									"_key": "ck0s"
+								}
+							]
+						}
+					]
+				}
+			},
+			{
+				"id": "cast-dev",
+				"slug": "dev",
+				"status": "published",
+				"data": {
+					"title": "Dev",
+					"series": "night-shift",
+					"first_appearance": 1,
+					"bio": [
+						{
+							"_type": "block",
+							"style": "normal",
+							"_key": "cd0",
+							"children": [
+								{
+									"_type": "span",
+									"text": "Works the night shift.",
+									"_key": "cd0s"
+								}
+							]
+						}
+					]
+				}
+			}
+		]
+	}
+}

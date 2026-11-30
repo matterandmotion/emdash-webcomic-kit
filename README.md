@@ -4,7 +4,7 @@ Everything you need to run a webcomic on [EmDash CMS](https://github.com/emdash-
 
 It's free and open source (MIT). There are no paid tiers.
 
-> **Status: planning.** Nothing is published yet. The design is in [docs/architecture.md](docs/architecture.md), and feedback is welcome in issues.
+> **Status: phase 0 (foundations).** Nothing is published yet. The design is in [docs/architecture.md](docs/architecture.md), and feedback is welcome in issues.
 
 ## What's in the kit
 

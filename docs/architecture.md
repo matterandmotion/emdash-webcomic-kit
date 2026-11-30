@@ -133,6 +133,7 @@ flowchart TB
 - `/[series]/[slug]` for published comics, and `/early/[series]/[slug]` for early access (always `no-store`) (D18).
   - Series slugs can't take top-level route names (`early`, `feed.xml`, `account`, `sign-in`, `support`, `search`, `archive`, `cast`, `_emdash`, …). The template passes this reserved list to `emdash-series`.
   - A comic URL with the wrong series in it redirects to the correct one.
+  - EmDash collection URL patterns only support `{slug}`, `{id}` and date tokens, not custom fields. So the `comics` collection's pattern is `/comic/{slug}`, and `/comic/<slug>` redirects (301) to the canonical `/<series>/<slug>`. Admin "View" links and previews still work through the redirect. The template's own `/sitemap.xml` lists the canonical URLs and replaces EmDash's default sitemap. (Phase 0.)
 - A supporters-only early-access page, gated like `/early/*`.
 - Archives: thumbnails, list, calendar and by chapter. Public listings show **no early-access teasers** (D20).
 - Series, chapter, cast, character and tag pages.
@@ -183,7 +184,9 @@ The template's seed is built from three parts:
 | `notes` | Portable Text | The creator's notes below the page. |
 | `buy_print_url`, `buy_original_url` | string (URL) | Toocheke Premium parity. |
 
-**Series fields:** reading direction (ltr / rtl / vertical), rating, credits (repeater).
+**Series fields:** reading direction (ltr / rtl / vertical), rating, credits (repeater). The serial profile supplies the series state as `series_status`; EmDash reserves the field name `status`.
+
+**Contract v0 (phase 0).** `templates/webcomic/seed/seed.json` contains this model, a demo comic and two news posts. The demo comic is two series, three chapters, seven comics (one a two-segment vertical episode) and three cast members, with generated CC0 art in `examples/demo-comic`.
 
 **Taxonomies (flat):** `characters`, `locations`, `tags`, `content_warnings`.
 
@@ -343,7 +346,7 @@ V1 (Workers Free) is done, and V2, V4–V12 are tracked in [`emdash-plugins` §1
 
 ## 10. Open questions
 
-1. **One series or many.** The model supports multiple series. Should the template's default UX hide series until a second one exists?
+1. **One series or many.** The model supports multiple series, and the template shows series navigation for now (decided 2026-12-01). Whether to hide it on single-series sites will be decided after reviewing a working version together.
 
 ---
 

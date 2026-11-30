@@ -1,0 +1,107 @@
+#!/usr/bin/env node
+// Starts the built Node server on a fresh database and checks the public pages.
+// Run `pnpm build` first. Exits non-zero on the first failure.
+import { spawn } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const port = process.env.PORT ?? "4931";
+const base = `http://127.0.0.1:${port}`;
+const workdir = mkdtempSync(join(tmpdir(), "emdash-webcomic-"));
+
+const server = spawn(process.execPath, ["./dist/server/entry.mjs"], {
+	env: {
+		...process.env,
+		HOST: "127.0.0.1",
+		PORT: port,
+		EMDASH_DB_FILE: join(workdir, "data.db"),
+		EMDASH_SITE_URL: base,
+	},
+	stdio: ["ignore", "pipe", "pipe"],
+});
+let output = "";
+server.stdout.on("data", (chunk) => (output += chunk));
+server.stderr.on("data", (chunk) => (output += chunk));
+
+const checks = [
+	["/", 200, /data-testid="comic"/],
+	["/the-lighthouse", 200, /Arrival[\s\S]*The Storm/],
+	["/the-lighthouse/the-keeper", 200, /rel="prev"[\s\S]*rel="next"[\s\S]*Transcript/],
+	["/the-lighthouse/fog", 200, /<img/],
+	["/night-shift/the-keeper", 301, null, "/the-lighthouse/the-keeper"],
+	["/comic/fog", 301, null, "/the-lighthouse/fog"],
+	["/archive", 200, /Coffee/],
+	["/sitemap.xml", 200, /\/the-lighthouse\/fog</],
+	["/rss.xml", 200, /<rss/],
+	["/no-such-series", 404, null],
+	["/_emdash/api/content/comics", 401, null],
+];
+
+async function waitForServer() {
+	for (let i = 0; i < 120; i++) {
+		try {
+			await fetch(`${base}/`);
+			return;
+		} catch {
+			await new Promise((resolve) => setTimeout(resolve, 500));
+		}
+	}
+	throw new Error(`server did not start:\n${output}`);
+}
+
+async function runSetupSeed() {
+	for (let i = 0; i < 10; i++) {
+		const response = await fetch(`${base}/_emdash/api/setup`, {
+			method: "POST",
+			headers: { "Content-Type": "application/json", "X-EmDash-Request": "1", Origin: base },
+			body: JSON.stringify({
+				title: "The Lighthouse",
+				tagline: "Demo webcomic",
+				includeContent: true,
+			}),
+		});
+		const body = await response.json().catch(() => ({}));
+		if (!response.ok) throw new Error(`setup failed (${response.status}): ${JSON.stringify(body)}`);
+		if (body?.data?.seedComplete !== false) return;
+	}
+	throw new Error("setup seed did not complete in 10 requests");
+}
+
+let failed = false;
+try {
+	await waitForServer();
+	// The first request runs migrations and applies the schema. Sample content comes
+	// from the setup wizard's seed step, which may take several requests.
+	await fetch(`${base}/`);
+	await runSetupSeed();
+	for (const [path, status, pattern, location] of checks) {
+		const response = await fetch(`${base}${path}`, { redirect: "manual" });
+		const body = await response.text();
+		const ok =
+			response.status === status &&
+			(!pattern || pattern.test(body)) &&
+			(!location || new URL(response.headers.get("location") ?? "", base).pathname === location);
+		console.log(`${ok ? "ok  " : "FAIL"} ${response.status} ${path}`);
+		if (!ok) failed = true;
+	}
+	// A seeded comic page image must actually be served.
+	const page = await (await fetch(`${base}/the-lighthouse/fog`)).text();
+	const src = page.match(/<img[^>]+src="([^"]+)"/)?.[1]?.replaceAll("&amp;", "&");
+	const image = src ? await fetch(new URL(src, base)) : undefined;
+	const imageOk = image?.ok && image.headers.get("content-type")?.startsWith("image/");
+	console.log(
+		`${imageOk ? "ok  " : "FAIL"} ${image?.status ?? "-"} comic page image ${src ?? "(none)"}`,
+	);
+	if (!imageOk) failed = true;
+} catch (error) {
+	console.error(error);
+	failed = true;
+} finally {
+	server.kill();
+	rmSync(workdir, { recursive: true, force: true });
+}
+if (failed) {
+	console.error(`\nServer output:\n${output.slice(-4000)}`);
+	process.exit(1);
+}

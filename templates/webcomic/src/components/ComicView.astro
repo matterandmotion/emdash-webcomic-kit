@@ -1,0 +1,90 @@
+---
+// One comic: its pages, navigation, transcript and notes. A deliberately plain
+// placeholder for phase 0; the real reader (paged, webtoon, manga modes) comes
+// from @matterandmotion/emdash-comics in phase 1.
+import { Image, PortableText } from "emdash/ui";
+import { type ComicData, comicPath, getComicNav, seriesPath } from "../lib/comics";
+
+interface Props {
+	comic: ComicData;
+	seriesTitle?: string;
+	headingLevel?: "h1" | "h2";
+}
+
+const { comic, seriesTitle, headingLevel = "h1" } = Astro.props;
+const nav = await getComicNav(comic);
+const Heading = headingLevel;
+const pages = comic.pages ?? [];
+---
+
+<article class="comic" data-testid="comic">
+	<header class="comic__header">
+		<p class="comic__series">
+			<a href={seriesPath(comic.series)}>{seriesTitle ?? comic.series}</a> · #{comic.number}
+		</p>
+		<Heading class="comic__title">{comic.title}</Heading>
+	</header>
+
+	<div class="comic__pages">
+		{
+			pages.map((page, index) => (
+				<figure class="comic__page">
+					<Image
+						image={page.image as never}
+						alt={page.alt ?? `${comic.title}, page ${index + 1}`}
+						title={page.hovertext || undefined}
+						sizes="(min-width: 800px) 800px, 100vw"
+						priority={index === 0}
+					/>
+				</figure>
+			))
+		}
+	</div>
+
+	<nav class="comic__nav" aria-label="Comic navigation">
+		{nav.first && <a href={comicPath(nav.first)} rel="first">First</a>}
+		{nav.previous && <a href={comicPath(nav.previous)} rel="prev">Previous</a>}
+		{nav.next && <a href={comicPath(nav.next)} rel="next">Next</a>}
+		{nav.latest && <a href={comicPath(nav.latest)}>Latest</a>}
+	</nav>
+
+	{
+		pages.some((page) => page.transcript) && (
+			<details class="comic__transcript">
+				<summary>Transcript</summary>
+				{pages.map((page) => page.transcript && <p>{page.transcript}</p>)}
+			</details>
+		)
+	}
+
+	{comic.notes ? <div class="comic__notes"><PortableText value={comic.notes as never} /></div> : null}
+</article>
+
+<style>
+	.comic {
+		max-width: 800px;
+		margin: 0 auto;
+		padding: 1rem;
+	}
+	.comic__pages {
+		display: grid;
+		gap: 0;
+	}
+	.comic__page {
+		margin: 0;
+	}
+	.comic__page :global(img) {
+		display: block;
+		width: 100%;
+		height: auto;
+	}
+	.comic__nav {
+		display: flex;
+		gap: 1rem;
+		justify-content: center;
+		padding: 1rem 0;
+	}
+	.comic__transcript p {
+		white-space: pre-line;
+	}
+</style>

@@ -1,0 +1,32 @@
+---
+// Every series and its comics.
+import Base from "../layouts/Base.astro";
+import { comicPath, getSeriesComics, getSeriesList, seriesPath } from "../lib/comics";
+
+const seriesList = await getSeriesList();
+const archive = await Promise.all(
+	seriesList.map(async (series) => ({ series, comics: await getSeriesComics(series.slug) })),
+);
+---
+
+<Base title="Archive" description="Every comic">
+	<main class="frame">
+		<h1>Archive</h1>
+		{
+			archive.map(({ series, comics }) => (
+				<section>
+					<h2>
+						<a href={seriesPath(series.slug)}>{series.title}</a>
+					</h2>
+					<ol data-testid="archive-comics">
+						{comics.map((comic) => (
+							<li value={comic.number}>
+								<a href={comicPath(comic)}>{comic.title}</a>
+							</li>
+						))}
+					</ol>
+				</section>
+			))
+		}
+	</main>
+</Base>

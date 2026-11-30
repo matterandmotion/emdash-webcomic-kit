@@ -1,0 +1,12 @@
+---
+// EmDash builds comic permalinks (admin "View" links, previews) from the
+// collection's URL pattern, /comic/{slug}. Patterns can't include the series,
+// so this redirects to the canonical /<series>/<slug>.
+import { decodeSlug } from "emdash";
+import { comicPath, getComicBySlug } from "../../lib/comics";
+
+const slug = decodeSlug(Astro.params.slug);
+const { comic } = slug ? await getComicBySlug(slug) : { comic: undefined };
+if (!comic) return Astro.rewrite("/404");
+return Astro.redirect(comicPath(comic), 301);
+---
