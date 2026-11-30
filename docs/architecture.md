@@ -340,7 +340,7 @@ V1 (Workers Free) is done, and V2, V4–V12 are tracked in [`emdash-plugins` §1
 | # | Question | How |
 |---|---|---|
 | V3 | Do animated GIFs and images over 4000 px survive the Cloudflare `IMAGES` transform? What does a transform cost? | Preview deploy |
-| V13 | Can the comic pages widget (native field widget) replace the repeater editor and upload many files to the media library in one go? | Local spike |
+| V13 | **Partly done (local).** A native plugin's field widget (`widget: "<pluginId>:<name>"`) does replace the repeater editor, and it ships in the admin bundle. The plugin must set `admin.entry` in `definePlugin`. Media uploads go one file per request (no batch endpoint), so bulk upload loops. The React UI itself still needs a browser test. | Local spike |
 
 ---
 
