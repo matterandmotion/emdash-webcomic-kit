@@ -106,12 +106,13 @@ flowchart TB
 - `<ArchiveGrid>`, `<ChapterList>`, `<CastGrid>`, `<Transcript>`, `<ContentWarnings>`.
 - `<AgeGate>`: client-side and soft, the same model as Toocheke.
 - Next-page preloading.
+- **Animated pages.** Animated GIFs are served untransformed, because Cloudflare's `IMAGES` binding flattens them to one frame (V3). The reader detects GIF pages and skips `srcset` for them.
 
 ### 3.2 `emdash-webcomic-cli` (Node CLI)
 
 **`doctor`.** Checks the config, plugin IDs, required fields and bindings, and that `readerGuard()` is active.
 
-**`migrate`.** Adds fields that newer package versions need, using the toolkit's migration engine through the schema REST API.
+**`migrate`.** Adds fields that newer package versions need, using the toolkit's migration engine through the schema REST API. It also creates the composite `(series, number, id)` navigation index on `comics` with plain SQL (`wrangler d1 execute` on Cloudflare, SQLite on Node), because EmDash's single-field indexes can't serve navigation queries (P13).
 
 **`import <source>`.** Every import is resumable, has a dry run, writes a redirect map, and brings WordPress comments across through core's comment import. Supported sources:
 
@@ -144,7 +145,7 @@ flowchart TB
 - `/feed.xml` and `/[series]/feed.xml`, built with `emdash-feeds`.
 - Private supporter feeds.
 - `robots.txt` with an AI-crawler policy.
-- The sitemap.
+- The sitemap, with canonical URLs. It pages through comics in large chunks, or switches to a sitemap index for big archives: one 5,000-comic sitemap took 200–379 ms CPU on Workers (V8).
 
 **`src/middleware.ts`**
 - `readerGuard()` from `emdash-readers`.
@@ -152,6 +153,7 @@ flowchart TB
 
 **Wiring**
 - `astro.config` has Cloudflare and Node variants and installs the shared plugins in-process (D6).
+- `EMDASH_SITE_URL` is set as a Worker var (and on Node). Without it, EmDash emits plain `<img>` tags with no transforms or `srcset` on Cloudflare (V3).
 - `readers({ purgeTargets: ["mm-payments", "mm-bookmarks", "mm-notify"] })`.
 - Admin white-labelling ("Comic Studio").
 - Route-cache rules. Listings and feeds use a short `maxAge` plus stale-while-revalidate.
@@ -339,7 +341,7 @@ V1 (Workers Free) is done, and V2, V4–V12 are tracked in [`emdash-plugins` §1
 
 | # | Question | How |
 |---|---|---|
-| V3 | Do animated GIFs and images over 4000 px survive the Cloudflare `IMAGES` transform? What does a transform cost? | Preview deploy |
+| V3 | ~~Image transforms on Cloudflare~~ **Done.** The `IMAGES` binding flattens animated GIFs to a single-frame WebP; locally, sharp keeps the animation. EmDash returns the original for any requested dimension above 4000 px, so an 800×6000 strip gets no transformed sizes. Without `EMDASH_SITE_URL` there are no transforms at all. The fixes are in §3.1 and §3.3. | Preview deploy |
 | V13 | **Partly done (local).** A native plugin's field widget (`widget: "<pluginId>:<name>"`) does replace the repeater editor, and it ships in the admin bundle. The plugin must set `admin.entry` in `definePlugin`. Media uploads go one file per request (no batch endpoint), so bulk upload loops. The React UI itself still needs a browser test. | Local spike |
 
 ---
@@ -358,6 +360,6 @@ These decisions are specific to the kit. Shared decisions (D1, D3–D12, D14, D1
 |---|---|---|---|
 | D2 | Two repos: `emdash-plugins` (general-purpose packages) and `emdash-webcomic-kit` (webcomic template, comics package, CLI) | Clear separation of concerns between the general-purpose layer and the webcomic kit | One monorepo holding both |
 | D13 | Importers are a Node CLI that writes through the REST API | Sandbox limits, large media, resumability | An importer plugin |
-| D15 | Long webtoon images are stored as segments of at most 4000 px | Cloudflare skips transforms above 4000 px | Serving originals |
+| D15 | Long webtoon images are stored as segments of at most 4000 px | EmDash skips transforms when a requested dimension exceeds 4000 px (`MAX_TRANSFORM_DIMENSION`), so taller images are always served at full size (V3) | Serving originals |
 | D18 | Comic URLs are `/<series>/<slug>`, and early access is `/early/<series>/<slug>` | Readable, shareable URLs; series slugs are checked against reserved route names | `/comic/<series>/<number>` |
 | D20 | No early-access teasers in public listings | A comic stays invisible to the public until release, so there's nothing to leak or keep in sync | "Coming soon to supporters" cards |
