@@ -18,7 +18,11 @@ Every platform claim here was checked against the EmDash 1.6.0 source, and many 
 - **Portable data.** Importers cover every legacy tool, and every package can export its data as JSON.
 
 **Non-goals for v1**
-- **Workers Free.** Stock EmDash appears to exceed the free 10 ms CPU limit: see upstream #1623 and #4218, and our own first deploy hit it. We will measure this (V1) but not design for it.
+- **Workers Free as a supported target.** V1 (2026-11-30) measured a stock EmDash 1.6.0 site on a Free account:
+  - **Over the documented 10 ms limit:** about half of page views, every setup request (up to 313 ms) and cron all went over it.
+  - **No rejections at low volume:** Cloudflare still didn't reject any of the 95 invocations.
+
+  So Free works on a best-effort basis for small sites, but it isn't a target we design or test for.
 - **Hosting at scale.** No hosting platform, discovery network or multi-tenant service.
 - **Some features come later.** ActivityPub, a storefront and real protected media are in [§13](#13-roadmap).
 - **Not replacing Patreon or Ko-fi.** We integrate with them and add a direct Stripe option with no platform fee.
@@ -663,7 +667,7 @@ A failure at any step returns 5xx, so the provider retries.
 | Cron | `* * * * *` Cron Trigger | in-process timer |
 | Email | provider over HTTP for bulk; SMTP or Cloudflare Email for one-off messages | SMTP or an email provider |
 | Caching | `cacheCloudflare()` route cache, short TTL plus stale-while-revalidate on listings | none, or a CDN in front |
-| Workers Free | **not supported** (pending V1) | — |
+| Workers Free | **best-effort, unsupported**. V1: runs at low volume despite exceeding 10 ms CPU. No sandbox (no Worker Loader). | — |
 
 **Why the template runs standard plugins in-process (D6)**
 - **No sandbox limits.** In-process plugins aren't held to the 50 ms CPU or 30 bridge-call limits, and they don't need the `LOADER` binding.
@@ -764,7 +768,7 @@ The phases are ordered by dependency rather than by calendar. One date shapes th
 
 | Phase | Scope | Done when |
 |---|---|---|
-| **0. Foundations** | Monorepo, CI, `emdash-plugin-toolkit`, contract v0, a bare template on Node and on Cloudflare Workers Paid, the reader guard, a demo comic, the leak-suite harness, and the verification spikes in [§14](#14-verification-backlog-phase-0) (including Workers Free on a test account) | The template deploys on both targets, the spikes are answered, and contract v0 is frozen |
+| **0. Foundations** | Monorepo, CI, `emdash-plugin-toolkit`, contract v0, a bare template on Node and on Cloudflare Workers Paid, the reader guard, a demo comic, the leak-suite harness, and the verification spikes in [§14](#14-verification-backlog-phase-0) | The template deploys on both targets, the spikes are answered, and contract v0 is frozen |
 | **1. Read comics** (Toocheke free parity) | `emdash-series`, `emdash-comics` (widgets, components, bulk upload with plain scheduling), the template pages, `emdash-feeds`, `emdash-notify`, `emdash-engagement` (likes, views, top lists), and the CLI `doctor`/`migrate`/`import` (WXR + Tapas, with comments) | A real comic migrated from WordPress or Tapas runs on Cloudflare with email updates |
 | **2. Support the creator** (Premium parity) | `emdash-readers`, `emdash-bookmarks`, `emdash-releases` (cadence, slots, buffer, hiatus, early access, gated read path), `emdash-payments` (Stripe, Patreon, Ko-fi, tiers, tips, patron comments, private feeds, linked emails) | Early access works end to end with Stripe and Patreon on Cloudflare, and the leak suite passes |
 | **3. Reach and polish** | `emdash-syndicate`, `emdash-transcripts`, more importers (Webcomic, Webtoon, ComicFury, Manga+Press, ComicControl, Grawlix), the read-through funnel, an accessibility audit, template i18n, `emdash-protected-media` if needed, `emdash-storefront` | A documented, audited 1.0 |
@@ -776,7 +780,7 @@ The phases are ordered by dependency rather than by calendar. One date shapes th
 
 | # | Question | How |
 |---|---|---|
-| V1 | Does stock EmDash run on **Workers Free** (10 ms CPU)? | Deploy the stock blog template to the test account and log CPU per admin action and page view |
+| V1 | ~~Does stock EmDash run on **Workers Free** (10 ms CPU)?~~ **Done 2026-11-30.** Yes, at low volume. Every one of 95 invocations succeeded, yet page views had a median of 12 ms (max 59 ms), setup seed requests took 169–313 ms and cron took 29 ms. Enforcement is lenient, but this is outside the documented limit. Authenticated admin editing, media and sustained traffic weren't tested. | Stock `blog-cloudflare` template (without R2) on a Free test account, with `wrangler tail` CPU capture |
 | V2 | How much headroom do sandboxed handlers have on **Workers Paid** (payments webhook, `notify` drain, Patreon reconcile)? Does a hub call into a sandboxed plugin get a fresh budget? | Preview deploy + wrangler tail |
 | V3 | Do animated GIFs and images over 4000 px survive the Cloudflare `IMAGES` transform? What does it cost? | Preview deploy |
 | V4 | Does an `AuthProviderDescriptor` support open-signup magic links that create Subscribers, with email delivery, on both targets? Do the integration-injected `/account` pages work? | Spike in `packages/readers` |
@@ -808,7 +812,7 @@ The phases are ordered by dependency rather than by calendar. One date shapes th
 |---|---|---|---|
 | D1 | MIT, fully FOSS, no paid tiers | Built for the community; MIT matches EmDash | AGPL/GPL (friction for plugin users), open-core (rejected) |
 | D2 | Monorepo `emdash-webcomic-kit`; shared packages stay here until a second vertical exists | The name says what's inside; npm names don't depend on the repo, so a later split is free | `emdash-creator-kit` (too vague) |
-| D3 | Cloudflare Workers Paid first, Node supported, Workers Free unsupported pending V1 | Upstream reports, plus our own deploy hit the free CPU limit | Designing for Free |
+| D3 | Cloudflare Workers Paid first, Node supported, Workers Free best-effort only | V1: stock EmDash regularly exceeds Free's 10 ms CPU limit and is only tolerated at low volume. Free has no sandbox. Upstream reports and our own earlier deploy agree. | Designing for Free |
 | D4 | The template is the composition root; plugins never call each other on their own | P2: core has no inter-plugin channel | A site-side signed bus from day one (kept for later) |
 | D5 | Standard format by default; native only for React admin, PT renderers, auth providers, Astro integrations | One build runs everywhere and can go in the registry | All-native |
 | D6 | The template runs standard plugins in-process; CI also tests them sandboxed | No 50 ms/30-call limits and no LOADER binding; same behaviour on Node and Cloudflare. The 5 s hook timeout still applies. | Sandboxed by default |
