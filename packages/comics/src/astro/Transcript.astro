@@ -1,0 +1,43 @@
+---
+/**
+ * The comic's transcript, page by page, in a collapsible section. Renders
+ * nothing when no page has a transcript.
+ */
+interface Props {
+	pages: Array<{ transcript?: string }>;
+	label?: string;
+	/** Start expanded. */
+	open?: boolean;
+	class?: string;
+}
+
+const { pages, label = "Transcript", open = false, class: className } = Astro.props;
+const transcripts = pages
+	.map((page, index) => ({ index, text: page.transcript?.trim() ?? "" }))
+	.filter((page) => page.text);
+const numbered = pages.length > 1;
+---
+
+{
+	transcripts.length > 0 && (
+		<details class:list={["mm-transcript", className]} open={open}>
+			<summary>{label}</summary>
+			{transcripts.map((page) => (
+				<section class="mm-transcript__page">
+					{numbered && <h3 class="mm-transcript__heading">Page {page.index + 1}</h3>}
+					<p>{page.text}</p>
+				</section>
+			))}
+		</details>
+	)
+}
+
+<style>
+	.mm-transcript p {
+		white-space: pre-line;
+	}
+	.mm-transcript__heading {
+		font-size: 0.9em;
+		margin-block: 1em 0.25em;
+	}
+</style>

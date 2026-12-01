@@ -1,0 +1,55 @@
+---
+/**
+ * Renderer for the "comic-embed" Portable Text block: a comic's first page (or
+ * thumbnail) linked to the comic at /<series>/<slug>. Reads the `comics`
+ * collection; renders nothing if the comic isn't published.
+ */
+import { getEmDashEntry } from "emdash";
+import { Image } from "emdash/ui";
+import { isAnimatedImage, originalMediaUrl } from "../media";
+
+interface Props {
+	node: { _type: string; _key?: string; comic?: string; caption?: string };
+}
+
+const { node } = Astro.props;
+const slug = node.comic?.trim();
+const { entry, cacheHint } = slug ? await getEmDashEntry("comics", slug) : { entry: null, cacheHint: null };
+if (cacheHint && Astro.cache?.enabled) Astro.cache.set(cacheHint);
+const comic = entry?.data as
+	| { slug?: string; title?: string; series?: string; thumbnail?: unknown; pages?: Array<{ image?: unknown; alt?: string }> }
+	| undefined;
+const image = comic?.thumbnail ?? comic?.pages?.[0]?.image;
+const href = comic?.series && comic.slug ? `/${comic.series}/${comic.slug}` : undefined;
+const resolveMediaUrl = (Astro.locals as { emdash?: { getPublicMediaUrl?: (key: string) => string } })
+	.emdash?.getPublicMediaUrl;
+---
+
+{
+	comic && href && (
+		<figure class="mm-comic-embed">
+			<a href={href}>
+				{image &&
+					(isAnimatedImage(image) ? (
+						<img src={originalMediaUrl(image, resolveMediaUrl) ?? ""} alt={comic.title ?? ""} loading="lazy" />
+					) : (
+						<Image image={image as never} alt={comic.pages?.[0]?.alt || comic.title || ""} sizes="(min-width: 800px) 800px, 100vw" />
+					))}
+			</a>
+			<figcaption>
+				<a href={href}>{node.caption?.trim() || comic.title}</a>
+			</figcaption>
+		</figure>
+	)
+}
+
+<style>
+	.mm-comic-embed :global(img) {
+		display: block;
+		width: 100%;
+		height: auto;
+	}
+	.mm-comic-embed figcaption {
+		margin-top: 0.5rem;
+	}
+</style>

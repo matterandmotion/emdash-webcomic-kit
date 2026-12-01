@@ -1,0 +1,193 @@
+---
+/**
+ * A comic's pages.
+ *
+ * - `layout="vertical"`: pages (or strip segments) stacked edge to edge, for
+ *   webtoon-style strips. The default when `direction` is "vertical".
+ * - `layout="stack"`: pages stacked with a small gap. The default otherwise.
+ * - `layout="paged"`: one page at a time, with page buttons; clicking a page
+ *   turns it. Without JavaScript every page shows, stacked.
+ * - `direction="rtl"`: right-to-left reading (manga): page order and the page
+ *   buttons flip.
+ *
+ * Clicking the last page goes to `nextHref`, which is also prefetched. GIF pages
+ * are served untransformed so they keep animating.
+ */
+import { Image } from "emdash/ui";
+import { isAnimatedImage, originalMediaUrl } from "../media";
+
+interface ComicPage {
+	image?: unknown;
+	alt?: string;
+	hovertext?: string;
+	transcript?: string;
+}
+
+interface Props {
+	title: string;
+	pages: ComicPage[];
+	layout?: "vertical" | "stack" | "paged";
+	direction?: "ltr" | "rtl" | "vertical";
+	/** The next comic, linked from the last page. */
+	nextHref?: string | undefined;
+	/** Responsive image sizes. */
+	sizes?: string;
+	/** CSS max-width of the reader. */
+	maxWidth?: string;
+	class?: string;
+}
+
+const {
+	title,
+	pages,
+	direction = "ltr",
+	layout = direction === "vertical" ? "vertical" : "stack",
+	nextHref,
+	sizes = "(min-width: 900px) 900px, 100vw",
+	maxWidth = "900px",
+	class: className,
+} = Astro.props;
+
+const resolveMediaUrl = (Astro.locals as { emdash?: { getPublicMediaUrl?: (key: string) => string } })
+	.emdash?.getPublicMediaUrl;
+const total = pages.length;
+const rtl = direction === "rtl";
+---
+
+<div
+	class:list={["mm-comic", className]}
+	data-mm-comic
+	data-layout={layout}
+	data-direction={direction}
+	style={`--mm-comic-max-width: ${maxWidth}`}
+>
+	<div class="mm-comic__pages" dir={rtl ? "rtl" : undefined}>
+		{
+			pages.map((page, index) => {
+				const alt = page.alt?.trim() || (total > 1 ? `${title}, page ${index + 1} of ${total}` : title);
+				const last = index === total - 1;
+				const media = page.image as { width?: number; height?: number } | undefined;
+				const picture = isAnimatedImage(page.image) ? (
+					<img
+						src={originalMediaUrl(page.image, resolveMediaUrl) ?? ""}
+						alt={alt}
+						title={page.hovertext || undefined}
+						width={media?.width}
+						height={media?.height}
+						loading={index === 0 ? "eager" : "lazy"}
+						decoding="async"
+					/>
+				) : (
+					<Image
+						image={page.image as never}
+						alt={alt}
+						title={page.hovertext || undefined}
+						sizes={sizes}
+						priority={index === 0}
+					/>
+				);
+				return (
+					<figure class="mm-comic__page" data-page={index}>
+						{last && nextHref ? (
+							<a href={nextHref} class="mm-comic__next-link" rel="next">
+								{picture}
+							</a>
+						) : (
+							picture
+						)}
+					</figure>
+				);
+			})
+		}
+	</div>
+	{
+		layout === "paged" && total > 1 && (
+			<div class="mm-comic__pager" data-pager hidden>
+				<button type="button" data-step={rtl ? "1" : "-1"}>
+					{rtl ? "Next page" : "Previous page"}
+				</button>
+				<span data-status aria-live="polite" />
+				<button type="button" data-step={rtl ? "-1" : "1"}>
+					{rtl ? "Previous page" : "Next page"}
+				</button>
+			</div>
+		)
+	}
+</div>
+{nextHref && <link rel="prefetch" href={nextHref} />}
+
+<style>
+	.mm-comic {
+		max-width: var(--mm-comic-max-width, 900px);
+		margin-inline: auto;
+	}
+	.mm-comic__pages {
+		display: grid;
+		gap: var(--mm-comic-page-gap, 1rem);
+	}
+	.mm-comic[data-layout="vertical"] .mm-comic__pages {
+		gap: 0;
+	}
+	.mm-comic__page {
+		margin: 0;
+	}
+	.mm-comic__page :global(img) {
+		display: block;
+		width: 100%;
+		height: auto;
+	}
+	.mm-comic__next-link {
+		display: block;
+	}
+	.mm-comic.is-paged .mm-comic__page:not(.is-current) {
+		display: none;
+	}
+	.mm-comic.is-paged .mm-comic__page {
+		cursor: pointer;
+	}
+	.mm-comic__pager {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 1rem;
+		padding-block: 0.75rem;
+	}
+	.mm-comic__pager[hidden] {
+		display: none;
+	}
+</style>
+
+<script>
+	// Paged layout: show one page at a time. Clicking a page turns it; on the
+	// last page a click follows the link to the next comic.
+	for (const root of document.querySelectorAll<HTMLElement>("[data-mm-comic][data-layout='paged']")) {
+		const pages = [...root.querySelectorAll<HTMLElement>(".mm-comic__page")];
+		const pager = root.querySelector<HTMLElement>("[data-pager]");
+		const status = root.querySelector<HTMLElement>("[data-status]");
+		if (pages.length < 2 || !pager) continue;
+		let current = 0;
+		const show = (index: number) => {
+			current = Math.max(0, Math.min(pages.length - 1, index));
+			pages.forEach((page, i) => page.classList.toggle("is-current", i === current));
+			if (status) status.textContent = `${current + 1} / ${pages.length}`;
+		};
+		root.classList.add("is-paged");
+		pager.hidden = false;
+		show(0);
+		for (const button of pager.querySelectorAll<HTMLButtonElement>("[data-step]")) {
+			button.addEventListener("click", () => show(current + Number(button.dataset.step)));
+		}
+		pages.forEach((page, i) => {
+			if (i === pages.length - 1) return;
+			page.addEventListener("click", () => show(current + 1));
+		});
+		root.addEventListener("mm-comic:page", (event) => {
+			const step = (event as CustomEvent<number>).detail;
+			const next = current + step;
+			if (next >= 0 && next < pages.length) {
+				event.preventDefault();
+				show(next);
+			}
+		});
+	}
+</script>

@@ -12,7 +12,7 @@
 		"test": "pnpm -r --if-present test",
 		"lint": "biome check .",
 		"format": "biome format --write .",
-		"smoke": "pnpm --filter @matterandmotion/webcomic-template build && pnpm --filter @matterandmotion/webcomic-template smoke",
+		"smoke": "pnpm build && EMDASH_DATA_DIR=.smoke pnpm --filter @matterandmotion/webcomic-template build && pnpm --filter @matterandmotion/webcomic-template smoke",
 		"check": "pnpm lint && pnpm typecheck && pnpm test",
 		"changeset": "changeset"
 	},

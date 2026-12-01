@@ -18,7 +18,7 @@ const { entries: news } = await getEmDashCollection("posts", {
 <Base title="Latest comic" description="The latest comic and news">
 	<main>
 		<SeriesNav current={comic?.series} />
-		{comic ? <ComicView comic={comic} seriesTitle={series?.title} /> : <p class="frame">No comics yet.</p>}
+		{comic ? <ComicView comic={comic} series={series} /> : <p class="frame">No comics yet.</p>}
 		{
 			news.length > 0 && (
 				<section class="frame news" aria-labelledby="news-heading">

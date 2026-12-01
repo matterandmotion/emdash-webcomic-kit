@@ -1,0 +1,57 @@
+---
+/**
+ * Chapters with their comics, as nested lists. Comics are linked in order.
+ */
+interface ChapterItem {
+	title: string;
+	number?: number | null;
+	href?: string;
+	summary?: string;
+	comics: Array<{ href: string; title: string; number?: number | null }>;
+}
+
+interface Props {
+	chapters: ChapterItem[];
+	/** Heading level for chapter titles. */
+	headingLevel?: 2 | 3 | 4;
+	class?: string;
+}
+
+const { chapters, headingLevel = 2, class: className } = Astro.props;
+const Heading = `h${headingLevel}` as "h2";
+---
+
+<div class:list={["mm-chapters", className]}>
+	{
+		chapters.map((chapter) => (
+			<section class="mm-chapters__chapter">
+				<Heading class="mm-chapters__title">
+					{chapter.href ? <a href={chapter.href}>{chapter.title}</a> : chapter.title}
+				</Heading>
+				{chapter.summary && <p class="mm-chapters__summary">{chapter.summary}</p>}
+				{chapter.comics.length > 0 && (
+					<ol class="mm-chapters__comics">
+						{chapter.comics.map((comic) => (
+							<li>
+								<a href={comic.href}>
+									{typeof comic.number === "number" && <span class="mm-chapters__number">#{comic.number}</span>}{" "}
+									{comic.title}
+								</a>
+							</li>
+						))}
+					</ol>
+				)}
+			</section>
+		))
+	}
+</div>
+
+<style>
+	.mm-chapters__comics {
+		list-style: none;
+		padding: 0;
+	}
+	.mm-chapters__number {
+		opacity: 0.7;
+	}
+</style>

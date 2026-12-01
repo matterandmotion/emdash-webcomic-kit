@@ -670,6 +670,17 @@
 									"_key": "ns0s"
 								}
 							]
+						},
+						{
+							"_type": "comic-embed",
+							"_key": "embedblink",
+							"comic": "blink",
+							"caption": "The newest page: the sign can't decide."
+						},
+						{
+							"_type": "character-card",
+							"_key": "carddev",
+							"character": "dev"
 						}
 					]
 				}
@@ -1126,6 +1137,49 @@
 				},
 				"taxonomies": {
 					"characters": ["dev"],
+					"locations": ["diner"]
+				}
+			},
+			{
+				"id": "comic-night-shift-3",
+				"slug": "blink",
+				"status": "published",
+				"data": {
+					"title": "Blink",
+					"series": "night-shift",
+					"chapter": "first-night",
+					"number": 3,
+					"pages": [
+						{
+							"image": {
+								"$media": {
+									"file": "media/night-shift-003-1.gif",
+									"alt": "Night Shift #3: an animated panel. The diner sign blinks: OPEN, CLOSED, OPEN.",
+									"filename": "night-shift-003-1.gif"
+								}
+							},
+							"alt": "Night Shift #3: an animated panel. The diner sign blinks: OPEN, CLOSED, OPEN.",
+							"transcript": "The diner sign blinks: OPEN. CLOSED. OPEN.",
+							"hovertext": "Make up your mind."
+						}
+					],
+					"transcript_text": "The diner sign blinks: OPEN. CLOSED. OPEN.",
+					"notes": [
+						{
+							"_type": "block",
+							"style": "normal",
+							"_key": "nnig3",
+							"children": [
+								{
+									"_type": "span",
+									"text": "An animated page: GIFs are served untransformed so they keep moving.",
+									"_key": "nnig3s"
+								}
+							]
+						}
+					]
+				},
+				"taxonomies": {
 					"locations": ["diner"]
 				}
 			}

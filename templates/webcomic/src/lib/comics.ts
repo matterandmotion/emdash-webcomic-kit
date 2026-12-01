@@ -61,6 +61,7 @@ export interface SeriesData {
 	synopsis?: unknown;
 	series_status?: string;
 	cover?: unknown;
+	reading_direction?: "ltr" | "rtl" | "vertical";
 }
 
 export interface ChapterData {

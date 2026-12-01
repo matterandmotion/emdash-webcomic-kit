@@ -22,6 +22,6 @@ const { series } = await getSeries(comic.series);
 <Base title={`${comic.title} · ${series?.title ?? comic.series}`} description={`${series?.title ?? comic.series} #${comic.number}`}>
 	<main>
 		<SeriesNav current={comic.series} />
-		<ComicView comic={comic} seriesTitle={series?.title} />
+		<ComicView comic={comic} series={series} />
 	</main>
 </Base>

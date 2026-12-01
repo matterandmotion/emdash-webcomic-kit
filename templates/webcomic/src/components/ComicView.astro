@@ -1,90 +1,53 @@
 ---
-// One comic: its pages, navigation, transcript and notes. A deliberately plain
-// placeholder for phase 0; the real reader (paged, webtoon, manga modes) comes
-// from @matterandmotion/emdash-comics in phase 1.
-import { Image, PortableText } from "emdash/ui";
-import { type ComicData, comicPath, getComicNav, seriesPath } from "../lib/comics";
+// One comic: its pages, navigation, transcript and notes, using the reader
+// components from @matterandmotion/emdash-comics.
+import ComicNav from "@matterandmotion/emdash-comics/astro/ComicNav.astro";
+import ComicReader from "@matterandmotion/emdash-comics/astro/ComicReader.astro";
+import Transcript from "@matterandmotion/emdash-comics/astro/Transcript.astro";
+import { PortableText } from "emdash/ui";
+import { type ComicData, comicPath, getComicNav, type SeriesData, seriesPath } from "../lib/comics";
 
 interface Props {
 	comic: ComicData;
-	seriesTitle?: string;
+	series?: SeriesData | undefined;
 	headingLevel?: "h1" | "h2";
 }
 
-const { comic, seriesTitle, headingLevel = "h1" } = Astro.props;
+const { comic, series, headingLevel = "h1" } = Astro.props;
 const nav = await getComicNav(comic);
 const Heading = headingLevel;
 const pages = comic.pages ?? [];
+const direction = series?.reading_direction ?? "ltr";
+const href = (target: ComicData | undefined) => (target ? comicPath(target) : undefined);
 ---
 
 <article class="comic" data-testid="comic">
 	<header class="comic__header">
 		<p class="comic__series">
-			<a href={seriesPath(comic.series)}>{seriesTitle ?? comic.series}</a> · #{comic.number}
+			<a href={seriesPath(comic.series)}>{series?.title ?? comic.series}</a> · #{comic.number}
 		</p>
 		<Heading class="comic__title">{comic.title}</Heading>
 	</header>
 
-	<div class="comic__pages">
-		{
-			pages.map((page, index) => (
-				<figure class="comic__page">
-					<Image
-						image={page.image as never}
-						alt={page.alt ?? `${comic.title}, page ${index + 1}`}
-						title={page.hovertext || undefined}
-						sizes="(min-width: 800px) 800px, 100vw"
-						priority={index === 0}
-					/>
-				</figure>
-			))
-		}
-	</div>
+	<ComicReader title={comic.title} pages={pages} direction={direction} nextHref={href(nav.next)} />
 
-	<nav class="comic__nav" aria-label="Comic navigation">
-		{nav.first && <a href={comicPath(nav.first)} rel="first">First</a>}
-		{nav.previous && <a href={comicPath(nav.previous)} rel="prev">Previous</a>}
-		{nav.next && <a href={comicPath(nav.next)} rel="next">Next</a>}
-		{nav.latest && <a href={comicPath(nav.latest)}>Latest</a>}
-	</nav>
+	<ComicNav
+		first={href(nav.first)}
+		previous={href(nav.previous)}
+		next={href(nav.next)}
+		latest={href(nav.latest)}
+		direction={direction}
+	/>
 
-	{
-		pages.some((page) => page.transcript) && (
-			<details class="comic__transcript">
-				<summary>Transcript</summary>
-				{pages.map((page) => page.transcript && <p>{page.transcript}</p>)}
-			</details>
-		)
-	}
+	<Transcript pages={pages} />
 
 	{comic.notes ? <div class="comic__notes"><PortableText value={comic.notes as never} /></div> : null}
 </article>
 
 <style>
 	.comic {
-		max-width: 800px;
+		max-width: 900px;
 		margin: 0 auto;
 		padding: 1rem;
-	}
-	.comic__pages {
-		display: grid;
-		gap: 0;
-	}
-	.comic__page {
-		margin: 0;
-	}
-	.comic__page :global(img) {
-		display: block;
-		width: 100%;
-		height: auto;
-	}
-	.comic__nav {
-		display: flex;
-		gap: 1rem;
-		justify-content: center;
-		padding: 1rem 0;
-	}
-	.comic__transcript p {
-		white-space: pre-line;
 	}
 </style>

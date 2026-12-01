@@ -1,5 +1,6 @@
 ---
-// Every series and its comics.
+// Every series and its comics, as thumbnail grids.
+import ArchiveGrid from "@matterandmotion/emdash-comics/astro/ArchiveGrid.astro";
 import Base from "../layouts/Base.astro";
 import { comicPath, getSeriesComics, getSeriesList, seriesPath } from "../lib/comics";
 
@@ -14,17 +15,18 @@ const archive = await Promise.all(
 		<h1>Archive</h1>
 		{
 			archive.map(({ series, comics }) => (
-				<section>
+				<section data-testid="archive-comics">
 					<h2>
 						<a href={seriesPath(series.slug)}>{series.title}</a>
 					</h2>
-					<ol data-testid="archive-comics">
-						{comics.map((comic) => (
-							<li value={comic.number}>
-								<a href={comicPath(comic)}>{comic.title}</a>
-							</li>
-						))}
-					</ol>
+					<ArchiveGrid
+						items={comics.map((comic) => ({
+							href: comicPath(comic),
+							title: comic.title,
+							number: comic.number,
+							image: (comic as { thumbnail?: unknown }).thumbnail ?? comic.pages?.[0]?.image,
+						}))}
+					/>
 				</section>
 			))
 		}

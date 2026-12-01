@@ -4,11 +4,16 @@
 // Cloudflare Workers (D1, R2, Worker Loader); anything else builds for Node with
 // SQLite and local media.
 import react from "@astrojs/react";
+import comics from "@matterandmotion/emdash-comics";
 import { defineConfig } from "astro/config";
 import emdash, { local } from "emdash/astro";
 import { Features } from "lightningcss";
 
 const target = process.env.EMDASH_TARGET === "cloudflare" ? "cloudflare" : "node";
+// Node only: where the SQLite database and uploads live. Read when the site is
+// built (the path is baked into the server), so the smoke test builds with
+// EMDASH_DATA_DIR=.smoke to keep its data apart from your dev database.
+const dataDir = process.env.EMDASH_DATA_DIR ?? ".";
 
 async function platform() {
 	if (target === "cloudflare") {
@@ -24,8 +29,8 @@ async function platform() {
 	const { sqlite } = await import("emdash/db");
 	return {
 		adapter: node({ mode: "standalone" }),
-		database: sqlite({ url: `file:${process.env.EMDASH_DB_FILE ?? "./data.db"}` }),
-		storage: local({ directory: "./uploads", baseUrl: "/_emdash/api/media/file" }),
+		database: sqlite({ url: `file:${dataDir}/data.db` }),
+		storage: local({ directory: `${dataDir}/uploads`, baseUrl: "/_emdash/api/media/file" }),
 	};
 }
 
@@ -44,6 +49,8 @@ export default defineConfig({
 			lightningcss: { exclude: Features.LightDark },
 		},
 	},
-	integrations: [react(), emdash({ database, storage })],
+	// Plugins run in-process (D6). emdash-comics is native: comic blocks and
+	// searchable transcripts; its reader components are imported by the pages.
+	integrations: [react(), emdash({ database, storage, plugins: [comics()] })],
 	devToolbar: { enabled: false },
 });

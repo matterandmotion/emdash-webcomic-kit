@@ -1,0 +1,61 @@
+---
+/**
+ * Content warnings for a comic. With `gate`, the slot (the comic) stays
+ * collapsed until the reader chooses to continue; without JavaScript the
+ * native <details> element does the same.
+ */
+interface Props {
+	warnings: string[];
+	/** Hide the slotted content behind the warning. */
+	gate?: boolean;
+	label?: string;
+	continueLabel?: string;
+	class?: string;
+}
+
+const {
+	warnings,
+	gate = false,
+	label = "Content warnings",
+	continueLabel = "Show the comic",
+	class: className,
+} = Astro.props;
+const list = warnings.map((warning) => warning.trim()).filter(Boolean);
+---
+
+{
+	list.length === 0 ? (
+		<slot />
+	) : gate ? (
+		<details class:list={["mm-warnings", "mm-warnings--gate", className]}>
+			<summary>
+				<strong>{label}:</strong> {list.join(", ")}. <span class="mm-warnings__action">{continueLabel}</span>
+			</summary>
+			<slot />
+		</details>
+	) : (
+		<>
+			<p class:list={["mm-warnings", className]} role="note">
+				<strong>{label}:</strong> {list.join(", ")}.
+			</p>
+			<slot />
+		</>
+	)
+}
+
+<style>
+	.mm-warnings {
+		padding: 0.75rem 1rem;
+		border: 1px solid currentColor;
+		border-radius: 0.5rem;
+	}
+	.mm-warnings--gate > summary {
+		cursor: pointer;
+	}
+	.mm-warnings__action {
+		text-decoration: underline;
+	}
+	.mm-warnings--gate[open] > summary .mm-warnings__action {
+		display: none;
+	}
+</style>

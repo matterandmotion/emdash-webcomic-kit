@@ -1,0 +1,85 @@
+---
+/**
+ * A soft, client-side age gate for mature series: an overlay asks readers to
+ * confirm their age and remembers the answer in the browser. It's a courtesy,
+ * not access control: search engines and readers without JavaScript see the
+ * page. Use members-only or early-access gating for real restrictions.
+ */
+interface Props {
+	minimumAge?: number;
+	/** Where "No" goes. */
+	exitHref?: string;
+	/** Separate answers per series by giving each its own key. */
+	storageKey?: string;
+	message?: string;
+}
+
+const {
+	minimumAge = 18,
+	exitHref = "/",
+	storageKey = "mm-age-gate",
+	message = `This comic is intended for readers aged ${minimumAge} and over.`,
+} = Astro.props;
+---
+
+<div class="mm-age-gate" data-mm-age-gate={storageKey} role="dialog" aria-modal="true" aria-labelledby="mm-age-gate-title" hidden>
+	<div class="mm-age-gate__panel">
+		<p id="mm-age-gate-title" class="mm-age-gate__title">{message}</p>
+		<p>Are you {minimumAge} or older?</p>
+		<div class="mm-age-gate__actions">
+			<button type="button" data-accept>Yes, continue</button>
+			<a href={exitHref}>No, take me back</a>
+		</div>
+	</div>
+</div>
+
+<style>
+	.mm-age-gate {
+		position: fixed;
+		inset: 0;
+		z-index: 1000;
+		display: grid;
+		place-items: center;
+		background: rgb(0 0 0 / 0.85);
+		backdrop-filter: blur(12px);
+	}
+	.mm-age-gate[hidden] {
+		display: none;
+	}
+	.mm-age-gate__panel {
+		max-width: 28rem;
+		padding: 1.5rem;
+		border-radius: 0.75rem;
+		background: var(--mm-age-gate-background, Canvas);
+		color: var(--mm-age-gate-color, CanvasText);
+	}
+	.mm-age-gate__actions {
+		display: flex;
+		gap: 1rem;
+		align-items: center;
+	}
+</style>
+
+<script>
+	for (const gate of document.querySelectorAll<HTMLElement>("[data-mm-age-gate]")) {
+		const key = gate.dataset.mmAgeGate ?? "mm-age-gate";
+		let accepted = false;
+		try {
+			accepted = window.localStorage.getItem(key) === "yes";
+		} catch {
+			// Storage blocked: ask every time.
+		}
+		if (accepted) continue;
+		gate.hidden = false;
+		const button = gate.querySelector<HTMLButtonElement>("[data-accept]");
+		button?.focus();
+		button?.addEventListener("click", () => {
+			try {
+				window.localStorage.setItem(key, "yes");
+			} catch {
+				// Remember for this page only.
+			}
+			gate.hidden = true;
+		});
+	}
+</script>

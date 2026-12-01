@@ -1,0 +1,63 @@
+---
+/**
+ * Cast members with portraits and a short introduction.
+ */
+import { Image, PortableText } from "emdash/ui";
+
+interface CastMember {
+	title: string;
+	slug?: string;
+	href?: string;
+	portrait?: unknown;
+	/** Plain text or Portable Text. */
+	bio?: unknown;
+}
+
+interface Props {
+	cast: CastMember[];
+	headingLevel?: 2 | 3 | 4;
+	class?: string;
+}
+
+const { cast, headingLevel = 3, class: className } = Astro.props;
+const Heading = `h${headingLevel}` as "h3";
+---
+
+<ul class:list={["mm-cast", className]}>
+	{
+		cast.map((member) => (
+			<li class="mm-cast__member" id={member.slug}>
+				{member.portrait && <Image image={member.portrait as never} alt="" sizes="12rem" />}
+				<Heading class="mm-cast__name">
+					{member.href ? <a href={member.href}>{member.title}</a> : member.title}
+				</Heading>
+				{typeof member.bio === "string" ? (
+					<p>{member.bio}</p>
+				) : Array.isArray(member.bio) ? (
+					<PortableText value={member.bio as never} />
+				) : null}
+			</li>
+		))
+	}
+</ul>
+
+<style>
+	.mm-cast {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+		gap: 1.5rem;
+		list-style: none;
+		padding: 0;
+	}
+	.mm-cast__member :global(img) {
+		display: block;
+		width: 100%;
+		height: auto;
+		aspect-ratio: 1;
+		object-fit: cover;
+		border-radius: 0.5rem;
+	}
+	.mm-cast__name {
+		margin-block: 0.5rem 0.25rem;
+	}
+</style>

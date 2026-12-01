@@ -1,0 +1,79 @@
+---
+/**
+ * A grid of comics as thumbnails (or titles when there's no image), for
+ * archive, series and chapter pages. GIF thumbnails are served untransformed.
+ */
+import { Image } from "emdash/ui";
+import { isAnimatedImage, originalMediaUrl } from "../media";
+
+interface ArchiveItem {
+	href: string;
+	title: string;
+	number?: number | null;
+	image?: unknown;
+}
+
+interface Props {
+	items: ArchiveItem[];
+	/** Minimum column width (CSS length). */
+	columnWidth?: string;
+	showNumbers?: boolean;
+	class?: string;
+}
+
+const { items, columnWidth = "10rem", showNumbers = true, class: className } = Astro.props;
+const resolveMediaUrl = (Astro.locals as { emdash?: { getPublicMediaUrl?: (key: string) => string } })
+	.emdash?.getPublicMediaUrl;
+---
+
+<ol class:list={["mm-archive", className]} style={`--mm-archive-column: ${columnWidth}`}>
+	{
+		items.map((item) => (
+			<li>
+				<a href={item.href} class="mm-archive__item">
+					{item.image ? (
+						isAnimatedImage(item.image) ? (
+							<img src={originalMediaUrl(item.image, resolveMediaUrl) ?? ""} alt="" loading="lazy" decoding="async" />
+						) : (
+							<Image image={item.image as never} alt="" sizes={`(min-width: 600px) ${columnWidth}, 50vw`} />
+						)
+					) : (
+						<span class="mm-archive__placeholder" aria-hidden="true" />
+					)}
+					<span class="mm-archive__title">
+						{showNumbers && typeof item.number === "number" && <span class="mm-archive__number">#{item.number}</span>}{" "}
+						{item.title}
+					</span>
+				</a>
+			</li>
+		))
+	}
+</ol>
+
+<style>
+	.mm-archive {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(var(--mm-archive-column, 10rem), 1fr));
+		gap: 1rem;
+		list-style: none;
+		padding: 0;
+		margin: 0;
+	}
+	.mm-archive__item {
+		display: grid;
+		gap: 0.4rem;
+		text-decoration: none;
+		color: inherit;
+	}
+	.mm-archive__item :global(img),
+	.mm-archive__placeholder {
+		display: block;
+		width: 100%;
+		aspect-ratio: 3 / 4;
+		object-fit: cover;
+		background: var(--mm-archive-placeholder, color-mix(in srgb, currentColor 10%, transparent));
+	}
+	.mm-archive__number {
+		opacity: 0.7;
+	}
+</style>
