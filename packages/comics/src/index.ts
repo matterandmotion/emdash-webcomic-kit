@@ -46,6 +46,7 @@ export function comics(options: ComicsOptions = {}): PluginDescriptor<ComicsOpti
 		description: "Comic blocks, searchable transcripts and reader components.",
 		format: "native",
 		entrypoint: PACKAGE,
+		adminEntry: `${PACKAGE}/admin`,
 		componentsEntry: `${PACKAGE}/blocks`,
 		options,
 	};
@@ -80,7 +81,7 @@ export function createPlugin(options: ComicsOptions = {}) {
 				},
 			},
 		},
-		admin: { portableTextBlocks },
+		admin: { entry: `${PACKAGE}/admin`, portableTextBlocks },
 	});
 }
 

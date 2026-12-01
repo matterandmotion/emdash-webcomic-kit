@@ -83,7 +83,7 @@ flowchart TB
 
 **Purpose.** Everything comic-specific that needs React admin UI or Astro rendering. It has no storage of its own.
 
-**Status (phase 1, step 1 of 3, built):** the transcript hook, both Portable Text blocks, and the reader components (`ComicReader` with stack, vertical and paged layouts and right-to-left reading, `ComicNav` with keys and swipes, `Transcript`, `ArchiveGrid`, `ChapterList`, `CastGrid`, `ContentWarnings`, `AgeGate`), with GIF pages served untransformed. The template uses them, and its smoke test checks a GIF page, next-comic links and both blocks. Still to come: the admin widgets (step 2) and the bulk upload page (step 3). See the [package README](../packages/comics/README.md).
+**Status (phase 1, step 1 of 3, built):** the transcript hook, both Portable Text blocks, and the reader components (`ComicReader` with stack, vertical and paged layouts and right-to-left reading, `ComicNav` with keys and swipes, `Transcript`, `ArchiveGrid`, `ChapterList`, `CastGrid`, `ContentWarnings`, `AgeGate`), with GIF pages served untransformed. The template uses them, and its smoke test checks a GIF page, next-comic links and both blocks. Step 2 is built too: the comic pages widget (multi-upload, client-side slicing of strips taller than 4000 px into equal segments, reorder, per-page alt text, hover text and transcript) and series and chapter pickers, checked in a real admin session (an 800×6000 strip became two 800×3000 pages). Still to come: the bulk upload page (step 3). See the [package README](../packages/comics/README.md).
 
 **Admin (React)**
 - **Comic pages widget** for the `pages` repeater:

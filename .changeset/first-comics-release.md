@@ -2,4 +2,4 @@
 "@matterandmotion/emdash-comics": minor
 ---
 
-First release: searchable transcripts, comic and character-card Portable Text blocks, and reader components (stacked, vertical, paged and right-to-left layouts, keyboard and swipe navigation, archives, chapters, cast, content warnings and a soft age gate), with animated GIF pages served untransformed.
+First release: searchable transcripts, comic and character-card Portable Text blocks, and reader components (stacked, vertical, paged and right-to-left layouts, keyboard and swipe navigation, archives, chapters, cast, content warnings and a soft age gate), with animated GIF pages served untransformed. Admin widgets edit comic pages (multi-upload, automatic slicing of tall strips, reordering, alt text, hover text and transcripts) and pick series and chapters.

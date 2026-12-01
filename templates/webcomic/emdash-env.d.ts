@@ -5,6 +5,203 @@
 
 import type { BylineSummary, ContentBylineCredit, PortableTextBlock, TaxonomyTerm } from "emdash";
 
+export interface Cast {
+	id: string;
+	slug: string | null;
+	status: string;
+	title: string;
+	portrait?: {
+		id: string;
+		src?: string;
+		alt?: string;
+		caption?: string;
+		width?: number;
+		height?: number;
+		filename?: string;
+		mimeType?: string;
+		blurhash?: string;
+		dominantColor?: string;
+		focalX?: number;
+		focalY?: number;
+		provider?: string;
+		previewUrl?: string;
+		meta?: Record<string, unknown>;
+		darkVariant?: {
+			id: string;
+			src?: string;
+			alt?: string;
+			caption?: string;
+			width?: number;
+			height?: number;
+			filename?: string;
+			mimeType?: string;
+			blurhash?: string;
+			dominantColor?: string;
+			focalX?: number;
+			focalY?: number;
+			provider?: string;
+			previewUrl?: string;
+			meta?: Record<string, unknown>;
+		};
+	};
+	bio?: PortableTextBlock[];
+	series?: string;
+	first_appearance?: number;
+	createdAt: Date;
+	updatedAt: Date;
+	publishedAt: Date | null;
+	byline?: BylineSummary | null;
+	bylines?: ContentBylineCredit[];
+	terms?: Record<string, TaxonomyTerm[]>;
+}
+
+export interface Chapter {
+	id: string;
+	slug: string | null;
+	status: string;
+	title: string;
+	series: string;
+	number?: number;
+	summary?: string;
+	cover?: {
+		id: string;
+		src?: string;
+		alt?: string;
+		caption?: string;
+		width?: number;
+		height?: number;
+		filename?: string;
+		mimeType?: string;
+		blurhash?: string;
+		dominantColor?: string;
+		focalX?: number;
+		focalY?: number;
+		provider?: string;
+		previewUrl?: string;
+		meta?: Record<string, unknown>;
+		darkVariant?: {
+			id: string;
+			src?: string;
+			alt?: string;
+			caption?: string;
+			width?: number;
+			height?: number;
+			filename?: string;
+			mimeType?: string;
+			blurhash?: string;
+			dominantColor?: string;
+			focalX?: number;
+			focalY?: number;
+			provider?: string;
+			previewUrl?: string;
+			meta?: Record<string, unknown>;
+		};
+	};
+	part?: string;
+	createdAt: Date;
+	updatedAt: Date;
+	publishedAt: Date | null;
+	byline?: BylineSummary | null;
+	bylines?: ContentBylineCredit[];
+	terms?: Record<string, TaxonomyTerm[]>;
+}
+
+export interface Comic {
+	id: string;
+	slug: string | null;
+	status: string;
+	title: string;
+	series: string;
+	chapter?: string;
+	number?: number;
+	pages?: {
+		image?: {
+			id: string;
+			src?: string;
+			alt?: string;
+			caption?: string;
+			width?: number;
+			height?: number;
+			filename?: string;
+			mimeType?: string;
+			blurhash?: string;
+			dominantColor?: string;
+			focalX?: number;
+			focalY?: number;
+			provider?: string;
+			previewUrl?: string;
+			meta?: Record<string, unknown>;
+			darkVariant?: {
+				id: string;
+				src?: string;
+				alt?: string;
+				caption?: string;
+				width?: number;
+				height?: number;
+				filename?: string;
+				mimeType?: string;
+				blurhash?: string;
+				dominantColor?: string;
+				focalX?: number;
+				focalY?: number;
+				provider?: string;
+				previewUrl?: string;
+				meta?: Record<string, unknown>;
+			};
+		} | null;
+		alt?: string | null;
+		transcript?: string | null;
+		hovertext?: string | null;
+	}[];
+	transcript_text?: string;
+	thumbnail?: {
+		id: string;
+		src?: string;
+		alt?: string;
+		caption?: string;
+		width?: number;
+		height?: number;
+		filename?: string;
+		mimeType?: string;
+		blurhash?: string;
+		dominantColor?: string;
+		focalX?: number;
+		focalY?: number;
+		provider?: string;
+		previewUrl?: string;
+		meta?: Record<string, unknown>;
+		darkVariant?: {
+			id: string;
+			src?: string;
+			alt?: string;
+			caption?: string;
+			width?: number;
+			height?: number;
+			filename?: string;
+			mimeType?: string;
+			blurhash?: string;
+			dominantColor?: string;
+			focalX?: number;
+			focalY?: number;
+			provider?: string;
+			previewUrl?: string;
+			meta?: Record<string, unknown>;
+		};
+	};
+	notes?: PortableTextBlock[];
+	buy_print_url?: string;
+	buy_original_url?: string;
+	early_access_at?: string;
+	access_tier?: string;
+	members_only?: boolean;
+	createdAt: Date;
+	updatedAt: Date;
+	publishedAt: Date | null;
+	byline?: BylineSummary | null;
+	bylines?: ContentBylineCredit[];
+	terms?: Record<string, TaxonomyTerm[]>;
+}
+
 export interface Page {
 	id: string;
 	slug: string | null;
@@ -68,9 +265,69 @@ export interface Post {
 	terms?: Record<string, TaxonomyTerm[]>;
 }
 
+export interface Sery {
+	id: string;
+	slug: string | null;
+	status: string;
+	title: string;
+	synopsis?: PortableTextBlock[];
+	series_status?: "ongoing" | "complete" | "hiatus";
+	sort_order?: number;
+	cover?: {
+		id: string;
+		src?: string;
+		alt?: string;
+		caption?: string;
+		width?: number;
+		height?: number;
+		filename?: string;
+		mimeType?: string;
+		blurhash?: string;
+		dominantColor?: string;
+		focalX?: number;
+		focalY?: number;
+		provider?: string;
+		previewUrl?: string;
+		meta?: Record<string, unknown>;
+		darkVariant?: {
+			id: string;
+			src?: string;
+			alt?: string;
+			caption?: string;
+			width?: number;
+			height?: number;
+			filename?: string;
+			mimeType?: string;
+			blurhash?: string;
+			dominantColor?: string;
+			focalX?: number;
+			focalY?: number;
+			provider?: string;
+			previewUrl?: string;
+			meta?: Record<string, unknown>;
+		};
+	};
+	reading_direction?: "ltr" | "rtl" | "vertical";
+	rating?: "all-ages" | "teen" | "mature";
+	credits?: { name?: string | null; role?: string | null }[];
+	early_access_days?: number;
+	early_access_tier?: string;
+	members_only?: boolean;
+	createdAt: Date;
+	updatedAt: Date;
+	publishedAt: Date | null;
+	byline?: BylineSummary | null;
+	bylines?: ContentBylineCredit[];
+	terms?: Record<string, TaxonomyTerm[]>;
+}
+
 declare module "emdash" {
 	interface EmDashCollections {
+		cast: Cast;
+		chapters: Chapter;
+		comics: Comic;
 		pages: Page;
 		posts: Post;
+		series: Sery;
 	}
 }

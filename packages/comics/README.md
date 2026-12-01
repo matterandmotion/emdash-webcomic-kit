@@ -2,7 +2,7 @@
 
 Comic tools for [EmDash CMS](https://github.com/emdash-cms/emdash) sites: reader components (stacked, vertical strips, paged, right to left), keyboard and swipe navigation, archives, chapters, cast, content warnings, a soft age gate, Portable Text blocks for embedding comics and characters, and searchable transcripts. Part of the [EmDash webcomic kit](https://github.com/matterandmotion/emdash-webcomic-kit).
 
-> **Status: pre-release (0.x).** Components and props may change between minor versions. Admin widgets (comic pages, series and chapter pickers) and the bulk uploader are coming next.
+> **Status: pre-release (0.x).** Components and props may change between minor versions. The bulk uploader (many comics at once) is coming next.
 
 ```
 pnpm add @matterandmotion/emdash-comics
@@ -25,6 +25,22 @@ It's a native plugin: it runs in-process and can't be sandboxed or installed fro
   - **Character card**: a cast member's portrait, name and introduction. Field: cast member slug.
 
 Options (`comics({ … })`): `collection` (default `comics`), `pagesField` (`pages`), `transcriptField` (`transcript_text`). The block renderers read the `comics` and `cast` collections and link comics as `/<series>/<slug>`.
+
+## Admin widgets
+
+Field editors for the comic form. A schema field opts in with `widget` (in the seed or through the schema API):
+
+| Widget | For | Does |
+|---|---|---|
+| `mm-comics:comic-pages` | the `pages` repeater | Add many pages at once (pick or drop files, added in name order); images taller than 4000 px are split into equal segments in the browser before upload; reorder, remove, and edit each page's alt text, hover text and transcript. Uses the admin's own uploader, so it works with local storage and R2. |
+| `mm-comics:series` | a series slug field | A dropdown of the series collection's entries (option `collection`, default `series`). |
+| `mm-comics:chapter` | a chapter slug field | A dropdown of chapters labelled with their series (options `collection`, default `chapters`, and `seriesCollection`, default `series`). |
+
+```json
+{ "slug": "pages", "type": "repeater", "widget": "mm-comics:comic-pages", "validation": { "subFields": [...] } }
+```
+
+The site's build bundles the widgets with the admin's React and Kumo, so the package lists `react`, `@cloudflare/kumo` and `@emdash-cms/admin` as peer dependencies (EmDash sites already have them).
 
 ## Components
 

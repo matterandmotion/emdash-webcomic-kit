@@ -174,7 +174,8 @@
 					"label": "Series",
 					"type": "string",
 					"required": true,
-					"indexed": true
+					"indexed": true,
+					"widget": "mm-comics:series"
 				},
 				{
 					"slug": "number",
@@ -219,13 +220,15 @@
 					"label": "Series",
 					"type": "string",
 					"required": true,
-					"indexed": true
+					"indexed": true,
+					"widget": "mm-comics:series"
 				},
 				{
 					"slug": "chapter",
 					"label": "Chapter",
 					"type": "string",
-					"indexed": true
+					"indexed": true,
+					"widget": "mm-comics:chapter"
 				},
 				{
 					"slug": "number",
@@ -261,7 +264,8 @@
 								"type": "string"
 							}
 						]
-					}
+					},
+					"widget": "mm-comics:comic-pages"
 				},
 				{
 					"slug": "transcript_text",
@@ -334,7 +338,8 @@
 					"slug": "series",
 					"label": "Series",
 					"type": "string",
-					"indexed": true
+					"indexed": true,
+					"widget": "mm-comics:series"
 				},
 				{
 					"slug": "first_appearance",

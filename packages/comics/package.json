@@ -11,7 +11,8 @@
 		},
 		"./astro": "./src/astro/index.ts",
 		"./astro/*": "./src/astro/*",
-		"./blocks": "./src/astro/blocks.ts"
+		"./blocks": "./src/astro/blocks.ts",
+		"./admin": "./src/admin/index.tsx"
 	},
 	"files": [
 		"dist",
@@ -47,11 +48,18 @@
 		"access": "public"
 	},
 	"peerDependencies": {
+		"@cloudflare/kumo": "2.19.0",
+		"@emdash-cms/admin": "^1.6.0",
 		"astro": ">=6.0.0",
-		"emdash": "^1.6.0"
+		"emdash": "^1.6.0",
+		"react": "^18.0.0 || ^19.0.0"
 	},
 	"devDependencies": {
+		"@cloudflare/kumo": "2.19.0",
+		"@emdash-cms/admin": "1.6.0",
+		"@types/react": "^19",
 		"astro": "7.4.13",
-		"emdash": "1.6.0"
+		"emdash": "1.6.0",
+		"react": "19.3.1"
 	}
 }
