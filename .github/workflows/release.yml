@@ -4,13 +4,11 @@ name: Release
 # packages" pull request (when there are unreleased changesets), or, once that
 # pull request is merged, publishes the new versions to npm.
 #
-# The first release (0.1.0) publishes with a short-lived npm token in the
-# NPM_TOKEN secret, because npm only lets a trusted publisher be added to a
-# package that already exists. After it: add a trusted publisher for each
-# package on npmjs.com (this repository, release.yml, with "npm publish"
-# allowed), delete the token and the secret, and remove `registry-url` and
-# NODE_AUTH_TOKEN below. pnpm then swaps the workflow's GitHub identity for a
-# short-lived npm token itself, as in emdash-plugins.
+# Publishing uses npm trusted publishing (OIDC): pnpm swaps the workflow's
+# GitHub identity for a short-lived npm token, so no npm token is stored here.
+# Each package needs a trusted publisher on npmjs.com (this repository,
+# release.yml, with "npm publish" allowed). The 0.1.0 release used a temporary
+# token, because a trusted publisher can only be added to an existing package.
 
 on:
   push:
@@ -33,8 +31,6 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
-          # Only for the first release, with NODE_AUTH_TOKEN below.
-          registry-url: https://registry.npmjs.org
       - run: pnpm install --frozen-lockfile
       - uses: changesets/action@v2.1.2
         with:
@@ -44,7 +40,5 @@ jobs:
           commit-message: "Version packages"
           pr-title: "Version packages"
         env:
-          # Only for the first release; remove once the secret is deleted.
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           # pnpm 11 reads pnpm_config_* variables, not NPM_CONFIG_*.
           pnpm_config_provenance: "true"
