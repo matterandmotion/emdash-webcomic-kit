@@ -15,7 +15,8 @@
 		"smoke": "pnpm build && EMDASH_DATA_DIR=.smoke pnpm --filter @matterandmotion/webcomic-template build && pnpm --filter @matterandmotion/webcomic-template smoke",
 		"check": "pnpm lint && pnpm typecheck && pnpm test",
 		"changeset": "changeset",
-		"release": "pnpm build && changeset publish"
+		"release": "pnpm build && changeset publish",
+		"version-packages": "changeset version && node scripts/sync-versions.mjs"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "2.6.9",

@@ -38,7 +38,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - uses: changesets/action@v2.1.2
         with:
-          version-script: pnpm changeset version
+          # Also copies new versions into source constants (scripts/sync-versions.mjs).
+          version-script: pnpm version-packages
           publish-script: pnpm release
           commit-message: "Version packages"
           pr-title: "Version packages"
