@@ -1,6 +1,6 @@
 # Webcomic template
 
-Starter site for a webcomic on EmDash CMS. Phase 0 (current) gives you the content model, a demo comic and plain pages. The real comic reader, bulk upload, payments and reader accounts arrive in later phases (see `docs/architecture.md`).
+Starter site for a webcomic on EmDash CMS: the content model, a demo comic, and the comic reader, archive and admin tools from [`@matterandmotion/emdash-comics`](../../packages/comics/README.md). In the admin, the comic collections and the **Bulk upload** page share a **Comics** folder in the sidebar. Payments and reader accounts arrive in later phases (see `docs/architecture.md`).
 
 ## Pages
 

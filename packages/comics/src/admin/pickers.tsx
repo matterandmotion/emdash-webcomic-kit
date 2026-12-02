@@ -64,7 +64,8 @@ function Picker({
 			<Select
 				label={label}
 				hideLabel={false}
-				value={value}
+				value={value || null}
+				placeholder={loading ? "Loading…" : "None"}
 				// Show the entry's title, not the stored slug.
 				renderValue={(selected: unknown) =>
 					all.find((option) => option.value === selected)?.label ?? (loading ? "Loading…" : "None")

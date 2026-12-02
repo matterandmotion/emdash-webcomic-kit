@@ -70,6 +70,7 @@
 			"slug": "series",
 			"label": "Series",
 			"labelSingular": "Series",
+			"group": "Comics",
 			"urlPattern": "/{slug}",
 			"supports": ["drafts", "revisions", "seo"],
 			"fields": [
@@ -160,6 +161,7 @@
 			"slug": "chapters",
 			"label": "Chapters",
 			"labelSingular": "Chapter",
+			"group": "Comics",
 			"supports": ["drafts", "revisions"],
 			"fields": [
 				{
@@ -204,6 +206,7 @@
 			"slug": "comics",
 			"label": "Comics",
 			"labelSingular": "Comic",
+			"group": "Comics",
 			"urlPattern": "/comic/{slug}",
 			"supports": ["drafts", "revisions", "preview", "search", "seo"],
 			"commentsEnabled": true,
@@ -315,6 +318,7 @@
 			"slug": "cast",
 			"label": "Cast",
 			"labelSingular": "Character",
+			"group": "Comics",
 			"supports": ["drafts", "revisions"],
 			"fields": [
 				{

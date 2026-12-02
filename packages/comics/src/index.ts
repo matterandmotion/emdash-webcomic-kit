@@ -18,6 +18,11 @@ export interface ComicsOptions {
 	pagesField?: string;
 	/** The searchable text field transcripts are copied into. Default "transcript_text". */
 	transcriptField?: string;
+	/**
+	 * The admin sidebar folder for the bulk upload page. It joins collections
+	 * with the same `group`. Default "Comics".
+	 */
+	adminGroup?: string;
 }
 
 interface ResolvedOptions {
@@ -34,6 +39,18 @@ function resolve(options: ComicsOptions): ResolvedOptions {
 	};
 }
 
+/** The plugin's admin pages; the admin entry exports a component for each path. */
+export function adminPages(options: Pick<ComicsOptions, "adminGroup"> = {}) {
+	return [
+		{
+			path: "/bulk-upload",
+			label: "Bulk upload",
+			icon: "upload",
+			group: options.adminGroup ?? "Comics",
+		},
+	];
+}
+
 /**
  * Register in `astro.config.mjs`: `emdash({ plugins: [comics()] })`. It's a
  * native plugin, so it runs in-process and can't be sandboxed.
@@ -43,11 +60,13 @@ export function comics(options: ComicsOptions = {}): PluginDescriptor<ComicsOpti
 		id: PLUGIN_ID,
 		version: VERSION,
 		displayName: "Comics",
-		description: "Comic blocks, searchable transcripts and reader components.",
+		description:
+			"Comic page editor, bulk upload, comic blocks, searchable transcripts and reader components.",
 		format: "native",
 		entrypoint: PACKAGE,
 		adminEntry: `${PACKAGE}/admin`,
 		componentsEntry: `${PACKAGE}/blocks`,
+		adminPages: adminPages(options),
 		options,
 	};
 }
@@ -81,7 +100,7 @@ export function createPlugin(options: ComicsOptions = {}) {
 				},
 			},
 		},
-		admin: { entry: `${PACKAGE}/admin`, portableTextBlocks },
+		admin: { entry: `${PACKAGE}/admin`, portableTextBlocks, pages: adminPages(options) },
 	});
 }
 

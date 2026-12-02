@@ -1,8 +1,8 @@
 # @matterandmotion/emdash-comics
 
-Comic tools for [EmDash CMS](https://github.com/emdash-cms/emdash) sites: reader components (stacked, vertical strips, paged, right to left), keyboard and swipe navigation, archives, chapters, cast, content warnings, a soft age gate, Portable Text blocks for embedding comics and characters, and searchable transcripts. Part of the [EmDash webcomic kit](https://github.com/matterandmotion/emdash-webcomic-kit).
+Comic tools for [EmDash CMS](https://github.com/emdash-cms/emdash) sites: a bulk uploader, a comic page editor, reader components (stacked, vertical strips, paged, right to left), keyboard and swipe navigation, archives, chapters, cast, content warnings, a soft age gate, Portable Text blocks for embedding comics and characters, and searchable transcripts. Part of the [EmDash webcomic kit](https://github.com/matterandmotion/emdash-webcomic-kit).
 
-> **Status: pre-release (0.x).** Components and props may change between minor versions. The bulk uploader (many comics at once) is coming next.
+> **Status: pre-release (0.x).** Components and props may change between minor versions.
 
 ```
 pnpm add @matterandmotion/emdash-comics
@@ -24,7 +24,20 @@ It's a native plugin: it runs in-process and can't be sandboxed or installed fro
   - **Comic**: a comic's first page (or thumbnail), linked to the comic. Fields: comic slug, optional caption.
   - **Character card**: a cast member's portrait, name and introduction. Field: cast member slug.
 
-Options (`comics({ … })`): `collection` (default `comics`), `pagesField` (`pages`), `transcriptField` (`transcript_text`). The block renderers read the `comics` and `cast` collections and link comics as `/<series>/<slug>`.
+Options (`comics({ … })`): `collection` (default `comics`), `pagesField` (`pages`), `transcriptField` (`transcript_text`), `adminGroup` (the sidebar folder for the bulk upload page, default `Comics`). The block renderers read the `comics` and `cast` collections and link comics as `/<series>/<slug>`.
+
+## Bulk upload
+
+An admin page (sidebar: **Comics → Bulk upload**) that turns many images into many comics:
+
+1. **Images.** Pick images or a folder, or drop them. Each image becomes a comic; or images that differ only by a trailing page number become one comic (`ep01-1.png` and `ep01-2.png` make "ep01"); or each folder becomes one comic. Images taller than 4000 px are split into segments when they're uploaded.
+2. **Details.** The series and chapter, titles from file names (`012-the-keeper` becomes "The keeper") or the series title and number, and the first number (by default, one after the series' highest).
+3. **Publishing.** Save as drafts, publish now, or release on a schedule: a first date and time in the site's timezone, then every few days or on set weekdays. Dates in the past are published with that date (backdated, which needs permission to publish any content); future ones are scheduled.
+4. **Review.** A table of every comic before anything is created, with editable titles and slugs. A comic whose slug already exists is skipped, so running the same upload again after a failure only adds what's missing. Slugs used twice, or held by a comic in the trash, are flagged.
+
+**Undo.** The page remembers recent batches in the browser. Undo moves a batch's comics to the trash, where they can be restored. Deleting them for good from there frees their slugs for a fresh upload. Uploaded images stay in the media library, except those of a comic that failed to save, which are removed again.
+
+The page finds its collection from the schema: any collection whose pages field uses the `mm-comics:comic-pages` widget. Series and chapter fields are found by their pickers (or the names `series` and `chapter`), the number field by the name `number`, and their collections from the pickers' `collection` options. Put the comic collections in a sidebar folder named `Comics` (collection `group`) and the page joins them.
 
 ## Admin widgets
 
