@@ -1,5 +1,11 @@
 # @matterandmotion/emdash-comics
 
+## 0.1.1
+
+### Patch Changes
+
+- b5e2bcb: The plugin reports its real version to EmDash (0.1.0 reported 0.0.0).
+
 ## 0.1.0
 
 ### Minor Changes
