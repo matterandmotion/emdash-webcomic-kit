@@ -248,6 +248,49 @@ describe("import wordpress", () => {
 		});
 	});
 
+	it("adds old query-string addresses to the site's map, once", async () => {
+		const { site, fetchAll } = setup();
+		mkdirSync(join(dir, "src"), { recursive: true });
+		const siteMap = join(dir, "src", "legacy-redirects.json");
+		writeFileSync(siteMap, `${JSON.stringify({ "?p=1": "/older/comic" })}\n`);
+		const argv = ["import", "wordpress", FIXTURE, "--yes", "--database", dbPath];
+
+		const first = await run(argv, fetchAll, site.token);
+		expect(first.code).toBe(0);
+		expect(first.stdout).toMatch(
+			/\d+ old query-string addresses \(\?p=…\) added to src\/legacy-redirects\.json\. Commit it/,
+		);
+		const map = JSON.parse(readFileSync(siteMap, "utf8"));
+		expect(map).toMatchObject({
+			"?p=1": "/older/comic",
+			"?p=11": "/moonlight-diner/open-late",
+			"?comic=open-late": "/moonlight-diner/open-late",
+		});
+
+		const second = await run(argv, fetchAll, site.token);
+		expect(second.stdout).toContain(
+			"Old query-string addresses (?p=…) were already in src/legacy-redirects.json.",
+		);
+		expect(JSON.parse(readFileSync(siteMap, "utf8"))).toEqual(map);
+	});
+
+	it("says where the addresses are when the site has no map, or a broken one", async () => {
+		const { site, fetchAll } = setup();
+		const argv = ["import", "wordpress", FIXTURE, "--yes", "--database", dbPath];
+		const first = await run(argv, fetchAll, site.token);
+		expect(first.stdout).toContain(
+			"A site built from the webcomic template redirects the ones listed in src/legacy-redirects.json.",
+		);
+
+		mkdirSync(join(dir, "src"), { recursive: true });
+		writeFileSync(join(dir, "src", "legacy-redirects.json"), "{ not json");
+		const second = await run(argv, fetchAll, site.token);
+		expect(second.stdout).toContain(
+			"Old query-string addresses (?p=…) weren't added to the site: src/legacy-redirects.json isn't valid JSON",
+		);
+		expect(readFileSync(join(dir, "src", "legacy-redirects.json"), "utf8")).toBe("{ not json");
+	});
+
 	it("runs again without duplicating anything", async () => {
 		const { site, fetchAll } = setup();
 		await run(

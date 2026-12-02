@@ -2,19 +2,52 @@
 
 Starter site for a webcomic on EmDash CMS: the content model, a demo comic, and the comic reader, archive and admin tools from [`@matterandmotion/emdash-comics`](../../packages/comics/README.md). In the admin, the comic collections and the **Bulk upload** page share a **Comics** folder in the sidebar. Payments and reader accounts arrive in later phases (see `docs/architecture.md`).
 
+## Plugins
+
+`astro.config.mjs` installs four plugins, all in-process:
+
+| Plugin | Gives the site |
+|---|---|
+| [`emdash-comics`](../../packages/comics/README.md) | The comic page editor, bulk upload, comic blocks and searchable transcripts |
+| [`emdash-series`](https://github.com/matterandmotion/emdash-plugins/tree/main/packages/series) | Comic numbers, first/previous/next/latest links, and structured data naming each comic's series and number |
+| [`emdash-notify`](https://github.com/matterandmotion/emdash-plugins/tree/main/packages/notify) | Email updates for new comics |
+| [`emdash-engagement`](https://github.com/matterandmotion/emdash-plugins/tree/main/packages/engagement) | Likes and view counts on each comic |
+
+The feeds come from [`emdash-feeds`](https://github.com/matterandmotion/emdash-plugins/tree/main/packages/feeds), a library rather than a plugin. Run `pnpm migrate` once the site is up: it fills in the settings these plugins need (below).
+
 ## Pages
 
 | Path | What it shows |
 |---|---|
 | `/` | The latest comic, the series list and recent news |
-| `/<series>` | A series, with its comics grouped by chapter |
-| `/<series>/<slug>` | One comic: pages, first/previous/next/latest, transcript, notes |
+| `/<series>` | A series, with its comics grouped by chapter, and links to follow it |
+| `/<series>/<slug>` | One comic: pages, first/previous/next/latest, likes and views, transcript, notes and comments |
 | `/comic/<slug>` | Redirects (301) to `/<series>/<slug>`. EmDash builds permalinks from this pattern. |
 | `/archive` | Every series and comic |
+| `/feed.xml` | RSS feed of new comics from every series, with each comic's thumbnail or first page |
+| `/<series>/feed.xml` | RSS feed of one series |
+| `/subscribe` | Email updates: every new comic, or one series (`?series=<slug>` preselects it) |
+| `/subscribe/confirm`, `/subscribe/manage` | Where the links in those emails lead |
 | `/sitemap.xml` | Canonical URLs (replaces EmDash's default sitemap) |
-| `/posts`, `/pages/<slug>`, `/rss.xml`, `/search` | News, pages, feed and search, from EmDash's blog template |
+| `/posts`, `/pages/<slug>`, `/rss.xml`, `/search` | News, pages, the news feed and search, from EmDash's blog template |
 
-**Series slugs.** A series slug can't be one of the template's own top-level paths, such as `archive`, `posts`, `comic`, `early` or `search`. The full list is `RESERVED_SERIES_SLUGS` in `src/lib/comics.ts`.
+Every page advertises the comic and news feeds; series and comic pages add their series' feed.
+
+**Series slugs.** Series live at `/<series>`, so a series can't take the name of one of the site's own top-level pages (`archive`, `feed.xml`, `subscribe`, …). `pnpm migrate` lists them in `emdash-series`' **Reserved series slugs** setting, and the plugin refuses to publish a series that uses one. Run it again after adding a top-level page.
+
+## Email updates
+
+Readers subscribe at `/subscribe` and confirm by email; every email links to a page where they can unsubscribe. To send them:
+
+1. Create a [Resend](https://resend.com) account, verify your sending domain, and create an API key.
+2. Set `EMDASH_ENCRYPTION_KEY` (a Worker secret on Cloudflare): EmDash encrypts the API key with it. Keep a copy with your backups.
+3. In the admin, under **Plugins → Notify**, enter the API key and a from address on your domain. `pnpm migrate` has already set **Collections** to `comics`.
+
+Until then the form answers that email updates aren't set up yet. Comics are sent by a task that runs every minute: on Cloudflare that's the cron trigger in `wrangler.jsonc`. The plugin's README covers bounces and its other settings.
+
+## Old links
+
+After `emdash-webcomic import`, old paths such as `/comic/2019/03/the-slug/` redirect through EmDash's redirects. WordPress also used query-string addresses (`/?p=123`, `/?comic=the-slug`), which EmDash's redirects can't match. The import adds those to `src/legacy-redirects.json`, and `src/middleware.ts` redirects them. Commit the file and deploy after an import.
 
 ## Run it
 
@@ -34,7 +67,7 @@ With the site running, `pnpm doctor` checks it's set up the way the kit expects,
 - **Node:** `pnpm build` (SQLite and local media).
 - **Cloudflare Workers:** `pnpm build:cloudflare` (D1, R2, Worker Loader). Fill in `database_id` in `wrangler.jsonc` first.
 
-The demo comic's seed images are read from disk, so on Cloudflare they need to be served from a URL instead. That's tracked for phase 0.
+The demo comic's seed images are read from disk, which a Worker can't do, so load the sample content on Node for now. Serving them from public URLs is on the phase 1 list.
 
 ## License
 

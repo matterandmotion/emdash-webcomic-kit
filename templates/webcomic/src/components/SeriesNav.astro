@@ -8,7 +8,8 @@ interface Props {
 }
 
 const { current } = Astro.props;
-const series = await getSeriesList();
+const { series, cacheHint } = await getSeriesList();
+if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
 ---
 
 {

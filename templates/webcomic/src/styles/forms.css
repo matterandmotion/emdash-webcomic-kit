@@ -1,0 +1,81 @@
+/* Plain forms: the email-update pages. */
+.form-stack {
+	display: grid;
+	gap: var(--spacing-5);
+	max-width: 32rem;
+	margin-block: var(--spacing-6);
+}
+
+/* The spam trap stays hidden: `display` below would otherwise override `hidden`. */
+.form-stack [hidden] {
+	display: none;
+}
+
+.form-stack label {
+	display: grid;
+	gap: var(--spacing-2);
+	font-size: var(--font-size-sm);
+	font-weight: 500;
+}
+
+.form-stack fieldset {
+	display: grid;
+	gap: var(--spacing-2);
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.form-stack legend {
+	margin-block-end: var(--spacing-2);
+	font-size: var(--font-size-sm);
+	font-weight: 500;
+}
+
+.form-stack fieldset label {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-2);
+	font-weight: 400;
+}
+
+.form-stack input[type="email"] {
+	height: 40px;
+	padding: var(--spacing-2) var(--spacing-3);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius);
+	background: var(--color-bg);
+	color: var(--color-text);
+	font-size: var(--font-size-base);
+}
+
+.form-stack input[type="email"]:focus {
+	outline: 2px solid transparent;
+	border-color: var(--color-muted);
+	box-shadow: 0 0 0 3px var(--color-brand-ring);
+}
+
+.form-stack .btn {
+	justify-self: start;
+}
+
+.form-status {
+	padding: var(--spacing-3) var(--spacing-4);
+	border-radius: var(--radius);
+	background: var(--color-fill);
+}
+
+.subscription-list {
+	display: grid;
+	gap: var(--spacing-3);
+	padding: 0;
+	list-style: none;
+}
+
+.subscription-list li {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--spacing-3);
+}

@@ -4,9 +4,14 @@ import ArchiveGrid from "@matterandmotion/emdash-comics/astro/ArchiveGrid.astro"
 import Base from "../layouts/Base.astro";
 import { comicPath, getSeriesComics, getSeriesList, seriesPath } from "../lib/comics";
 
-const seriesList = await getSeriesList();
+const { series: seriesList, cacheHint } = await getSeriesList();
+if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
 const archive = await Promise.all(
-	seriesList.map(async (series) => ({ series, comics: await getSeriesComics(series.slug) })),
+	seriesList.map(async (series) => {
+		const { comics, cacheHint } = await getSeriesComics(series.slug);
+		if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
+		return { series, comics };
+	}),
 );
 ---
 
@@ -24,7 +29,7 @@ const archive = await Promise.all(
 							href: comicPath(comic),
 							title: comic.title,
 							number: comic.number,
-							image: (comic as { thumbnail?: unknown }).thumbnail ?? comic.pages?.[0]?.image,
+							image: comic.thumbnail ?? comic.pages?.[0]?.image,
 						}))}
 					/>
 				</section>

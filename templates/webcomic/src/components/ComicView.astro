@@ -1,9 +1,12 @@
 ---
-// One comic: its pages, navigation, transcript and notes, using the reader
-// components from @matterandmotion/emdash-comics.
+// One comic: its pages, navigation, likes and views, transcript and notes,
+// using the reader components from @matterandmotion/emdash-comics and the
+// like button from @matterandmotion/emdash-engagement. Anything passed as
+// children (the comments, on a comic's own page) goes at the end.
 import ComicNav from "@matterandmotion/emdash-comics/astro/ComicNav.astro";
 import ComicReader from "@matterandmotion/emdash-comics/astro/ComicReader.astro";
 import Transcript from "@matterandmotion/emdash-comics/astro/Transcript.astro";
+import Engagement from "@matterandmotion/emdash-engagement/astro/Engagement.astro";
 import { PortableText } from "emdash/ui";
 import { type ComicData, comicPath, getComicNav, type SeriesData, seriesPath } from "../lib/comics";
 
@@ -15,6 +18,7 @@ interface Props {
 
 const { comic, series, headingLevel = "h1" } = Astro.props;
 const nav = await getComicNav(comic);
+if (Astro.cache?.enabled) Astro.cache.set(nav.cacheHint);
 const Heading = headingLevel;
 const pages = comic.pages ?? [];
 const direction = series?.reading_direction ?? "ltr";
@@ -39,9 +43,15 @@ const href = (target: ComicData | undefined) => (target ? comicPath(target) : un
 		direction={direction}
 	/>
 
+	<div class="comic__engagement">
+		<Engagement collection="comics" id={comic.id} />
+	</div>
+
 	<Transcript pages={pages} />
 
 	{comic.notes ? <div class="comic__notes"><PortableText value={comic.notes as never} /></div> : null}
+
+	<slot />
 </article>
 
 <style>
@@ -49,5 +59,10 @@ const href = (target: ComicData | undefined) => (target ? comicPath(target) : un
 		max-width: 900px;
 		margin: 0 auto;
 		padding: 1rem;
+	}
+	.comic__engagement {
+		display: flex;
+		justify-content: center;
+		margin-block: 0.75rem;
 	}
 </style>

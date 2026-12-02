@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { createReadStream, mkdirSync, writeFileSync } from "node:fs";
+import { createReadStream, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Database } from "../database.js";
 import { paint, type Style } from "../output.js";
@@ -157,8 +157,44 @@ export async function importWordPress(input: ImportCommandInput): Promise<number
 	return runAndReport(plan, { input, key, dir, state, fetcher, comments: options.comments });
 }
 
+/**
+ * The webcomic template's address map: its middleware redirects the
+ * query-string addresses listed there (`?p=123`). Relative to the project.
+ */
+export const SITE_ADDRESS_MAP = join("src", "legacy-redirects.json");
+
+/**
+ * Adds addresses to the site's map, when the project has one. Returns how
+ * many entries were added or changed, null when there's no map, or an error.
+ */
+export function addToSiteAddressMap(
+	workDir: string,
+	addresses: Readonly<Record<string, string>>,
+): number | null | { error: string } {
+	const path = join(workDir, SITE_ADDRESS_MAP);
+	if (!existsSync(path)) return null;
+	let map: Record<string, unknown>;
+	try {
+		const parsed: unknown = JSON.parse(readFileSync(path, "utf8"));
+		if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+			return { error: `${SITE_ADDRESS_MAP} isn't a JSON object` };
+		}
+		map = parsed as Record<string, unknown>;
+	} catch (error) {
+		return { error: `${SITE_ADDRESS_MAP} isn't valid JSON (${explain(error)})` };
+	}
+	let changed = 0;
+	for (const [address, destination] of Object.entries(addresses)) {
+		if (map[address] === destination) continue;
+		map[address] = destination;
+		changed++;
+	}
+	if (changed > 0) writeFileSync(path, `${JSON.stringify(map, null, "\t")}\n`);
+	return changed;
+}
+
 interface ReportContext {
-	input: Pick<ImportCommandInput, "site" | "database" | "style" | "stdout" | "stderr">;
+	input: Pick<ImportCommandInput, "site" | "database" | "style" | "stdout" | "stderr" | "workDir">;
 	key: string;
 	/** The imports folder, for the address maps. */
 	dir: string;
@@ -215,7 +251,22 @@ async function runAndReport(plan: ImportPlan, context: ReportContext): Promise<n
 	};
 	const redirectMap = writeMap("redirects", result.redirectMap);
 	if (redirectMap) {
-		lines.push(`  Old query-string addresses (?p=…) and where they go: ${redirectMap}`);
+		const added = addToSiteAddressMap(input.workDir, result.redirectMap);
+		if (added === null) {
+			lines.push(
+				`  Old query-string addresses (?p=…) and where they go: ${redirectMap}. A site built from the webcomic template redirects the ones listed in ${SITE_ADDRESS_MAP}.`,
+			);
+		} else if (typeof added === "object") {
+			lines.push(
+				`  ${paint(style, "yellow", "!")} Old query-string addresses (?p=…) weren't added to the site: ${added.error}. They're in ${redirectMap}.`,
+			);
+		} else if (added > 0) {
+			lines.push(
+				`  ${plural(added, "old query-string address", "old query-string addresses")} (?p=…) added to ${SITE_ADDRESS_MAP}. Commit it and deploy the site so those links redirect.`,
+			);
+		} else {
+			lines.push(`  Old query-string addresses (?p=…) were already in ${SITE_ADDRESS_MAP}.`);
+		}
 	}
 	const addresses = writeMap("addresses", result.addresses);
 	if (addresses) lines.push(`  Old ${plan.sourceName} addresses and their new paths: ${addresses}`);

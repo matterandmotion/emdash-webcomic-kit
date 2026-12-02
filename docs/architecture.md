@@ -166,6 +166,17 @@ The `readerGuard()` check arrives with `emdash-readers` in phase 2.
 
 ### 3.3 `templates/webcomic` (starter template)
 
+**Status (phase 1):** the template installs `emdash-series`, `emdash-notify` and `emdash-engagement` (0.1.0, from npm) alongside `emdash-comics`, and builds its feeds with `emdash-feeds`. Built so far:
+- navigation and series listings through the `emdash-series` helpers, with cache hints;
+- structured data on comic pages (`ComicIssue` in a `ComicSeries` once `migrate` sets the profile);
+- likes and view counts;
+- comments and the comment form, shared with news posts;
+- `/feed.xml`, `/<series>/feed.xml` and the news feed;
+- the `/subscribe` pages;
+- `src/middleware.ts` for old query-string addresses, read from `src/legacy-redirects.json`, which `import` fills in.
+
+`migrate` sets the plugins' settings (reserved series slugs from the site's own top-level pages, the `periodical-art` profile, the announced collection). Checked against a local dev site: `doctor`, `migrate` and `doctor` again came back clean; a series named `subscribe` was refused on publish; a WordPress import's `/?p=` and `/?comic=` addresses redirected; and imported comments showed on the comic page. Not built yet: the home layouts, early access, supporter pages and feeds, cast and tag pages, `robots.txt`, and the route-cache rules.
+
 **Seed.** The seed merges the **serial** and **release** profiles from `emdash-plugins` with the **comic extension** below and the site's own fields. It includes a `posts` collection for news.
 
 **Pages**

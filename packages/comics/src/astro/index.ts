@@ -2,6 +2,7 @@
  * Site-side helpers. Import components by path, for example
  * `@matterandmotion/emdash-comics/astro/ComicReader.astro`.
  */
+export { legacyRedirects } from "../legacy-redirects.js";
 export { asMedia, isAnimatedImage, type MediaLike, originalMediaUrl } from "../media.js";
 export { transcriptText } from "../transcripts.js";
 

@@ -101,7 +101,7 @@ What comes across:
 | Characters, locations, tags; Comic Easel's content warning | The characters, locations, comic tags and content warnings taxonomies |
 | Toocheke's buy-print link | The comic's print link |
 | Approved and pending comments, with replies | Comments, with their dates and authors. Pingbacks, trackbacks, spam and trash stay behind |
-| Old addresses | Redirects from each comic's old path to its new one. Query-string addresses such as `?p=123` can't be redirected that way, so they go into a map file for the site's middleware |
+| Old addresses | Redirects from each comic's old path to its new one. Query-string addresses such as `?p=123` can't be redirected that way, so they go into the site's `src/legacy-redirects.json`, which the webcomic template's middleware reads; commit it and deploy. Sites without that file get the list in `.emdash-webcomic/imports/` |
 
 Images come from the old site over HTTP. If it's offline, or to save time, pass a copy of its `wp-content/uploads` folder with `--uploads <folder>`.
 

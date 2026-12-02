@@ -5,6 +5,9 @@
 // SQLite and local media.
 import react from "@astrojs/react";
 import comics from "@matterandmotion/emdash-comics";
+import engagement from "@matterandmotion/emdash-engagement";
+import notify from "@matterandmotion/emdash-notify";
+import series from "@matterandmotion/emdash-series";
 import { defineConfig } from "astro/config";
 import emdash, { local } from "emdash/astro";
 import { Features } from "lightningcss";
@@ -49,8 +52,16 @@ export default defineConfig({
 			lightningcss: { exclude: Features.LightDark },
 		},
 	},
-	// Plugins run in-process (D6). emdash-comics is native: comic blocks and
-	// searchable transcripts; its reader components are imported by the pages.
-	integrations: [react(), emdash({ database, storage, plugins: [comics()] })],
+	// Plugins run in-process (D6).
+	// - emdash-comics (native): the comic page editor, bulk upload, comic blocks
+	//   and searchable transcripts. Its reader components are imported by the pages.
+	// - emdash-series: numbering, first/previous/next/latest and structured data.
+	// - emdash-notify: email updates for new comics (needs Resend; see the README).
+	// - emdash-engagement: likes, views and popular comics.
+	// `emdash-webcomic migrate` fills in the settings these plugins need.
+	integrations: [
+		react(),
+		emdash({ database, storage, plugins: [comics(), series, notify, engagement] }),
+	],
 	devToolbar: { enabled: false },
 });

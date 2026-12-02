@@ -52,7 +52,35 @@ const checks = [
 		/mm-comic-embed[\s\S]*href="\/night-shift\/blink"[\s\S]*mm-character-card/,
 	],
 	["/sitemap.xml", 200, /\/the-lighthouse\/fog</],
-	["/rss.xml", 200, /<rss/],
+	// Comic pages (emdash-series, emdash-engagement, EmDash comments): structured
+	// data from the series plugin, the like button and the comment form.
+	[
+		"/the-lighthouse/the-keeper",
+		200,
+		/<script type="application\/ld\+json"[^>]*>[^<]*CreativeWork[\s\S]*class="mm-engagement"[\s\S]*id="comments"[\s\S]*ec-comment-form/,
+	],
+	["/", 200, /<link[^>]*rel="alternate"[^>]*href="\/feed\.xml"/],
+	// Feeds (emdash-feeds): every series, one series, news.
+	[
+		"/feed.xml",
+		200,
+		/^(?=[\s\S]*<rss)(?=[\s\S]*\/night-shift\/blink<)(?=[\s\S]*\/the-lighthouse\/fog<)(?=[\s\S]*<enclosure )/,
+	],
+	["/the-lighthouse/feed.xml", 200, /^(?![\s\S]*night-shift)[\s\S]*\/the-lighthouse\/fog/],
+	["/no-such-series/feed.xml", 404, null],
+	["/rss.xml", 200, /<rss[\s\S]*\/posts\/night-shift-starts/],
+	// Email updates (emdash-notify): a choice of every comic or one series.
+	["/subscribe", 200, /data-testid="subscribe-form"[\s\S]*value="series:comics:night-shift"/],
+	["/subscribe/manage?token=nope", 200, /data-testid="manage-result"/],
+	// The middleware only redirects addresses listed in src/legacy-redirects.json.
+	["/?p=999999", 200, /data-testid="comic"/],
+	// Plugin routes.
+	[
+		"/_emdash/api/plugins/mm-series/nav?collection=comics&series=the-lighthouse&number=2",
+		200,
+		/"previous":\{[^}]*"number":1/,
+	],
+	["/_emdash/api/plugins/mm-engagement/counts?collection=comics&ids=none", 200, /"counts"/],
 	["/no-such-series", 404, null],
 	["/_emdash/api/content/comics", 401, null],
 ];
@@ -138,10 +166,13 @@ try {
 		]);
 		await db.executeBatch(insertStatements(rows));
 		const listed = await (await fetch(`${base}/_emdash/api/comments/comics/${comic.id}`)).json();
-		commentOk = listed?.data?.items?.some((item) => item.body === "Imported comment") === true;
+		const page = await (await fetch(`${base}/the-lighthouse/fog`)).text();
+		commentOk =
+			listed?.data?.items?.some((item) => item.body === "Imported comment") === true &&
+			page.includes("Imported comment");
 	}
 	console.log(
-		`${commentOk ? "ok  " : "FAIL"} imported comment shows through the comment API${problem ? `: ${problem}` : ""}`,
+		`${commentOk ? "ok  " : "FAIL"} imported comment shows through the comment API and on the comic page${problem ? `: ${problem}` : ""}`,
 	);
 	if (!commentOk) failed = true;
 } catch (error) {

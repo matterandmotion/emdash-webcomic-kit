@@ -5,33 +5,21 @@
  * fields, so the collection's own pattern is /comic/{slug}, which redirects to
  * the canonical URL (see src/pages/comic/[slug].astro).
  *
- * Navigation uses the indexed `series` and `number` fields, the same queries
- * the emdash-series helpers will provide in phase 1.
+ * Order and navigation come from the emdash-series helpers, which read the
+ * indexed `series` and `number` fields. Every query returns published entries
+ * only, with a cache hint to pass to `Astro.cache.set()`.
+ *
+ * Series live at /<series>, so a series can't take the name of one of the
+ * site's own top-level pages. `emdash-webcomic migrate` lists those pages in
+ * the series plugin's reserved slugs, and the plugin refuses to publish a
+ * series that uses one.
  */
-import { getEmDashCollection, getEmDashEntry } from "emdash";
-
-/** Top-level paths a series slug may not use, because the template owns them. */
-export const RESERVED_SERIES_SLUGS = new Set([
-	"_astro",
-	"_emdash",
-	"account",
-	"archive",
-	"cast",
-	"category",
-	"comic",
-	"early",
-	"feed.xml",
-	"pages",
-	"posts",
-	"robots.txt",
-	"rss.xml",
-	"search",
-	"sign-in",
-	"sign-out",
-	"sitemap.xml",
-	"support",
-	"tag",
-]);
+import {
+	getLatestEntry,
+	getSeriesEntries,
+	getSeriesNav,
+} from "@matterandmotion/emdash-series/astro";
+import { type CacheHint, getEmDashCollection, getEmDashEntry } from "emdash";
 
 export interface ComicPage {
 	image?: unknown;
@@ -49,6 +37,7 @@ export interface ComicData {
 	number: number;
 	pages?: ComicPage[];
 	notes?: unknown;
+	thumbnail?: unknown;
 	buy_print_url?: string;
 	buy_original_url?: string;
 	publishedAt?: string | Date | null;
@@ -80,38 +69,36 @@ export function seriesPath(series: string): string {
 	return `/${series}`;
 }
 
-async function firstComic(where: Record<string, unknown>, direction: "asc" | "desc") {
-	const { entries } = await getEmDashCollection("comics", {
-		where: where as never,
-		orderBy: { number: direction },
-		limit: 1,
+/** First, previous, next and latest comics in the same series. */
+export async function getComicNav(comic: ComicData): Promise<ComicNavigation> {
+	const nav = await getSeriesNav<ComicData>({
+		collection: "comics",
+		series: comic.series,
+		number: comic.number,
 	});
-	return entries[0]?.data as ComicData | undefined;
+	const other = (entry: typeof nav.first) =>
+		entry && entry.data.slug !== comic.slug ? entry.data : undefined;
+	return {
+		first: other(nav.first),
+		previous: nav.previous?.data,
+		next: nav.next?.data,
+		latest: other(nav.latest),
+		cacheHint: nav.cacheHint,
+	};
 }
 
-/** First, previous, next and latest comics in the same series. */
-export async function getComicNav(comic: ComicData) {
-	const [first, previous, next, latest] = await Promise.all([
-		firstComic({ series: comic.series }, "asc"),
-		firstComic({ series: comic.series, number: { lt: comic.number } }, "desc"),
-		firstComic({ series: comic.series, number: { gt: comic.number } }, "asc"),
-		firstComic({ series: comic.series }, "desc"),
-	]);
-	return {
-		first: first && first.slug !== comic.slug ? first : undefined,
-		previous,
-		next,
-		latest: latest && latest.slug !== comic.slug ? latest : undefined,
-	};
+export interface ComicNavigation {
+	first?: ComicData | undefined;
+	previous?: ComicData | undefined;
+	next?: ComicData | undefined;
+	latest?: ComicData | undefined;
+	cacheHint: CacheHint;
 }
 
 /** The most recently published comic across all series. */
 export async function getLatestComic() {
-	const { entries, cacheHint } = await getEmDashCollection("comics", {
-		orderBy: { published_at: "desc" },
-		limit: 1,
-	});
-	return { comic: entries[0]?.data as ComicData | undefined, cacheHint };
+	const { entry, cacheHint } = await getLatestEntry<ComicData>({ collection: "comics" });
+	return { comic: entry?.data, cacheHint };
 }
 
 export async function getComicBySlug(slug: string) {
@@ -121,11 +108,11 @@ export async function getComicBySlug(slug: string) {
 
 /** All series, in their configured order. */
 export async function getSeriesList() {
-	const { entries } = await getEmDashCollection("series", {
+	const { entries, cacheHint } = await getEmDashCollection("series", {
 		orderBy: { sort_order: "asc" },
 		limit: 100,
 	});
-	return entries.map((entry) => entry.data as SeriesData);
+	return { series: entries.map((entry) => entry.data as SeriesData), cacheHint };
 }
 
 export async function getSeries(slug: string) {
@@ -133,21 +120,20 @@ export async function getSeries(slug: string) {
 	return { series: entry?.data as SeriesData | undefined, cacheHint };
 }
 
-/** Every comic in a series, in order (up to `limit`). */
+/** Comics in a series, in order (the first `limit`). */
 export async function getSeriesComics(series: string, limit = 100) {
-	const { entries } = await getEmDashCollection("comics", {
-		where: { series } as never,
-		orderBy: { number: "asc" },
+	const { entries, cacheHint } = await getSeriesEntries<ComicData>({
+		collection: "comics",
+		series,
 		limit,
 	});
-	return entries.map((entry) => entry.data as ComicData);
+	return { comics: entries.map((entry) => entry.data), cacheHint };
 }
 
 export async function getChapters(series: string) {
-	const { entries } = await getEmDashCollection("chapters", {
-		where: { series } as never,
-		orderBy: { number: "asc" },
-		limit: 100,
+	const { entries, cacheHint } = await getSeriesEntries<ChapterData>({
+		collection: "chapters",
+		series,
 	});
-	return entries.map((entry) => entry.data as ChapterData);
+	return { chapters: entries.map((entry) => entry.data), cacheHint };
 }

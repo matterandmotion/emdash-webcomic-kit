@@ -4,7 +4,7 @@ import { getEmDashCollection } from "emdash";
 import ComicView from "../components/ComicView.astro";
 import SeriesNav from "../components/SeriesNav.astro";
 import Base from "../layouts/Base.astro";
-import { getLatestComic, getSeries } from "../lib/comics";
+import { comicPath, getLatestComic, getSeries } from "../lib/comics";
 
 const { comic, cacheHint } = await getLatestComic();
 if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
@@ -18,7 +18,17 @@ const { entries: news } = await getEmDashCollection("posts", {
 <Base title="Latest comic" description="The latest comic and news">
 	<main>
 		<SeriesNav current={comic?.series} />
-		{comic ? <ComicView comic={comic} series={series} /> : <p class="frame">No comics yet.</p>}
+		{
+			comic ? (
+				<ComicView comic={comic} series={series}>
+					<p class="comic-discuss">
+						<a href={`${comicPath(comic)}#comments`}>Comments</a>
+					</p>
+				</ComicView>
+			) : (
+				<p class="frame">No comics yet.</p>
+			)
+		}
 		{
 			news.length > 0 && (
 				<section class="frame news" aria-labelledby="news-heading">
@@ -35,3 +45,9 @@ const { entries: news } = await getEmDashCollection("posts", {
 		}
 	</main>
 </Base>
+
+<style>
+	.comic-discuss {
+		text-align: center;
+	}
+</style>

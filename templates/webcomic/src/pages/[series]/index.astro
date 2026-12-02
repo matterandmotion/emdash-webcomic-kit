@@ -1,5 +1,5 @@
 ---
-// A series: synopsis, then its comics grouped by chapter.
+// A series: synopsis, ways to follow it, then its comics grouped by chapter.
 import { decodeSlug } from "emdash";
 import { PortableText } from "emdash/ui";
 import SeriesNav from "../../components/SeriesNav.astro";
@@ -13,18 +13,33 @@ const { series, cacheHint } = await getSeries(slug);
 if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
 if (!series) return Astro.rewrite("/404");
 
-const [chapters, comics] = await Promise.all([getChapters(slug), getSeriesComics(slug)]);
+const [{ chapters, cacheHint: chaptersHint }, { comics, cacheHint: comicsHint }] = await Promise.all([
+	getChapters(slug),
+	getSeriesComics(slug),
+]);
+if (Astro.cache?.enabled) {
+	Astro.cache.set(chaptersHint);
+	Astro.cache.set(comicsHint);
+}
 const groups = chapters
 	.map((chapter) => ({ chapter, comics: comics.filter((c) => c.chapter === chapter.slug) }))
 	.filter((group) => group.comics.length > 0);
 const unchaptered = comics.filter((c) => !chapters.some((chapter) => chapter.slug === c.chapter));
 ---
 
-<Base title={series.title} description={`All of ${series.title}`}>
+<Base
+	title={series.title}
+	description={`All of ${series.title}`}
+	feeds={[{ href: `/${slug}/feed.xml`, title: `${series.title} (RSS)` }]}
+>
 	<main class="frame">
 		<SeriesNav current={slug} />
 		<h1>{series.title}</h1>
 		{series.synopsis ? <PortableText value={series.synopsis as never} /> : null}
+		<p class="follow" data-testid="series-follow">
+			Follow {series.title}: <a href={`/subscribe?series=${encodeURIComponent(slug)}`}>by email</a> ·
+			<a href={`/${slug}/feed.xml`}>RSS feed</a>
+		</p>
 		{
 			groups.map(({ chapter, comics }) => (
 				<section>
@@ -52,3 +67,10 @@ const unchaptered = comics.filter((c) => !chapters.some((chapter) => chapter.slu
 		}
 	</main>
 </Base>
+
+<style>
+	.follow {
+		color: var(--color-muted);
+		font-size: var(--font-size-sm);
+	}
+</style>

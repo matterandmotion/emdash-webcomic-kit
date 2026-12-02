@@ -87,6 +87,10 @@ import Transcript from "@matterandmotion/emdash-comics/astro/Transcript.astro";
 
 Cloudflare's image transforms turn animated GIFs into a single frame. The reader, archive grid and comic block detect GIF pages (by MIME type, then filename) and serve the original file without transforms, so they keep moving. `isAnimatedImage()` and `originalMediaUrl()` from `@matterandmotion/emdash-comics/astro` do the same for your own components.
 
+### Old links
+
+`legacyRedirects(map)` from `@matterandmotion/emdash-comics/astro` finds the new path for an old query-string address, such as WordPress's `/?p=123` or `/?comic=the-slug`, which EmDash's redirects can't match. `map` is the `{ "?p=123": "/series/slug" }` object that `emdash-webcomic import` writes. Extra parameters and encoding differences don't stop a match, and entries that point off the site are ignored. The webcomic template's `src/middleware.ts` shows the use.
+
 ### Long strips
 
 EmDash doesn't transform images taller than 4000 px, so store long vertical strips as segments of at most 4000 px, one per page, and use the `vertical` layout to show them edge to edge.

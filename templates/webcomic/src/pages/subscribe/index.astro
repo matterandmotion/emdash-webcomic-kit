@@ -1,0 +1,90 @@
+---
+// Email updates (emdash-notify): a reader picks every new comic or one series.
+// A plain HTML form: the page posts to itself and calls the plugin in-process,
+// so it works without JavaScript. `?series=<slug>` preselects a series.
+import {
+	NOTIFY_ERROR_MESSAGES,
+	readSubscribeForm,
+	scopeFor,
+	subscribe,
+} from "@matterandmotion/emdash-notify/astro";
+import Base from "../../layouts/Base.astro";
+import { getSeriesList } from "../../lib/comics";
+import "../../styles/forms.css";
+
+// Responses depend on the visitor's input; never cache them.
+Astro.response.headers.set("Cache-Control", "private, no-store");
+
+let message: string | null = null;
+let ok = false;
+if (Astro.request.method === "POST") {
+	const result = await subscribe(Astro, await readSubscribeForm(Astro));
+	ok = result.ok;
+	message = result.ok
+		? "Check your inbox: we sent a link to confirm your subscription."
+		: NOTIFY_ERROR_MESSAGES[result.error];
+}
+
+const { series } = await getSeriesList();
+const options = [
+	{ value: scopeFor({ collection: "comics" }), label: "Every new comic" },
+	// With one series, "every new comic" already covers it.
+	...(series.length > 1
+		? series.map((item) => ({
+				value: scopeFor({ collection: "comics", series: item.slug }),
+				label: `${item.title} only`,
+			}))
+		: []),
+];
+const wanted = Astro.url.searchParams.get("series");
+const preselected =
+	options.find((option) => wanted && option.value === scopeFor({ collection: "comics", series: wanted }))
+		?.value ?? options[0]?.value;
+---
+
+<Base title="Email updates" description="Get an email when a new comic is published">
+	<main class="frame">
+		<h1>Email updates</h1>
+		<p>Get an email when a new comic is published. You can unsubscribe from any email.</p>
+		{
+			message && (
+				<p class="form-status" role="status" data-testid="subscribe-result" data-ok={String(ok)}>
+					{message}
+				</p>
+			)
+		}
+		{
+			!ok && (
+				<form method="post" class="form-stack" data-testid="subscribe-form">
+					<label>
+						Email address
+						<input type="email" name="email" required autocomplete="email" />
+					</label>
+					{options.length > 1 ? (
+						<fieldset>
+							<legend>Send me</legend>
+							{options.map((option) => (
+								<label>
+									<input
+										type="radio"
+										name="scope"
+										value={option.value}
+										checked={option.value === preselected}
+									/>
+									{option.label}
+								</label>
+							))}
+						</fieldset>
+					) : (
+						<input type="hidden" name="scope" value={preselected} />
+					)}
+					<label hidden aria-hidden="true">
+						Leave this empty
+						<input type="text" name="website" tabindex="-1" autocomplete="off" />
+					</label>
+					<button type="submit" class="btn">Subscribe</button>
+				</form>
+			)
+		}
+	</main>
+</Base>

@@ -1,10 +1,13 @@
 ---
-// A comic at its canonical URL, /<series>/<slug>.
+// A comic at its canonical URL, /<series>/<slug>, with its comments. Passing
+// `content` to Base lets plugins add page metadata: emdash-series adds
+// structured data naming the comic's number and series.
 import { decodeSlug } from "emdash";
 import ComicView from "../../components/ComicView.astro";
+import Discussion from "../../components/Discussion.astro";
 import SeriesNav from "../../components/SeriesNav.astro";
 import Base from "../../layouts/Base.astro";
-import { comicPath, getComicBySlug, getSeries } from "../../lib/comics";
+import { comicPath, getComicBySlug, getSeries, seriesPath } from "../../lib/comics";
 
 const slug = decodeSlug(Astro.params.slug);
 if (!slug) return Astro.rewrite("/404");
@@ -19,9 +22,17 @@ if (comic.series !== Astro.params.series) return Astro.redirect(comicPath(comic)
 const { series } = await getSeries(comic.series);
 ---
 
-<Base title={`${comic.title} · ${series?.title ?? comic.series}`} description={`${series?.title ?? comic.series} #${comic.number}`}>
+<Base
+	title={`${comic.title} · ${series?.title ?? comic.series}`}
+	description={`${series?.title ?? comic.series} #${comic.number}`}
+	type="article"
+	content={{ collection: "comics", id: comic.id, slug: comic.slug }}
+	feeds={[{ href: `${seriesPath(comic.series)}/feed.xml`, title: `${series?.title ?? comic.series} (RSS)` }]}
+>
 	<main>
 		<SeriesNav current={comic.series} />
-		<ComicView comic={comic} series={series} />
+		<ComicView comic={comic} series={series}>
+			<Discussion collection="comics" id={comic.id} />
+		</ComicView>
 	</main>
 </Base>
