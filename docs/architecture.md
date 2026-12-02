@@ -112,7 +112,7 @@ flowchart TB
 
 ### 3.2 `emdash-webcomic-cli` (Node CLI)
 
-**Status (phase 1, step 1 of 3, built):** `doctor` and `migrate`. Both read the requirements from the packages' profiles (`emdash-comics/profile` and `emdash-series/profile`, merged with the toolkit), so a package update brings its own migration. The template's seed passes them with no changes (a unit test checks this). Checked against a local dev site: `migrate` restored a deleted field, a taxonomy's link to comics and a field's search flag, and created the navigation index; a second run found nothing to do. The D1 path was checked with wrangler's local mode. Next: `import` for WXR, then Tapas. See the [package README](../packages/webcomic-cli/README.md).
+**Status (phase 1, steps 1 and 2 of 3, built):** `doctor`, `migrate` and `import wordpress`. `doctor` and `migrate` read the requirements from the packages' profiles (`emdash-comics/profile` and `emdash-series/profile`, merged with the toolkit), so a package update brings its own migration. The template's seed passes them with no changes (a unit test checks this). Checked against a local dev site: `migrate` restored a deleted field, a taxonomy's link to comics and a field's search flag, and created the navigation index; a second run found nothing to do. The D1 path was checked with wrangler's local mode. `import wordpress` was checked the same way with a Comic Easel and a Toocheke export: the comics rendered, a 9000 px strip became three 3000 px pages, comments came through EmDash's comment API threaded and moderated, an old date-based permalink redirected, and a second run created nothing. Next: the Tapas importer. See the [package README](../packages/webcomic-cli/README.md).
 
 **Signing in.** The same order as the `emdash` CLI: `--token` or `EMDASH_TOKEN` (an API token with the admin scope), then a still-valid `emdash login` (read only), then the dev bypass on a local `astro dev` server.
 
@@ -131,7 +131,7 @@ The `readerGuard()` check arrives with `emdash-readers` in phase 2.
 - fills plugin settings left at their defaults through the plugin settings REST API, and adds the site's top-level paths (from `src/pages` and `public`) to `emdash-series`' reserved slugs;
 - creates the composite `(series, number, id)` navigation index on `comics` with plain SQL (`wrangler d1 execute` on Cloudflare, `node:sqlite` on Node), because EmDash's single-field indexes can't serve navigation queries (P13). When it can't reach the database, it prints the SQL to run by hand.
 
-**`import <source>`.** Every import is resumable, has a dry run, writes a redirect map, and brings WordPress comments across through core's comment import. Supported sources:
+**`import <source>`.** Every import is resumable, has a dry run, and writes a redirect map. Supported sources:
 
 | Source type | Tools covered |
 |---|---|
@@ -139,6 +139,18 @@ The `readerGuard()` check arrives with `emdash-readers` in phase 2.
 | SQL dump | Webcomic, ComicControl, Grawlix |
 | Crawler (with a rights confirmation) | Tapas, Webtoon Canvas, ComicFury |
 | Folder | Rarebit, Hugo and Jekyll comic sites |
+
+**How `import wordpress` works (built).**
+- **Reading the export.** It reads the WXR file itself, streaming. EmDash's own WXR parser leaves out comments, attachment order and term meta, which comic plugins rely on.
+- **Where the images are.** It finds the images where each plugin keeps them (research: webcomic tooling inventory §5):
+  - Comic Easel and ComicPost: the featured image, or every attachment in `menu_order` when the gallery option is on.
+  - Toocheke: `<img>` tags in the content. Resized copies are traced back to their originals.
+  - Manga+Press: the featured image.
+- **Where everything else goes.** Series, chapters (a nested chapter's parent becomes its `part`), characters, locations, tags, content warnings, hover text, transcripts and notes map onto the content contract. Comics are numbered by date after the series' highest existing number.
+- **Images.** It downloads them, or reads a local copy of `wp-content/uploads`. It slices strips taller than 4000 px with `sharp` (optional) into the same equal segments as the comic pages widget. It uploads them through the media API, and every page keeps its file's `sourceHash`.
+- **Comments.** EmDash has no REST route for importing comments; its own WordPress importer inserts rows into `_emdash_comments` from inside the site. The CLI writes the same rows, through SQLite or `wrangler d1 execute --file`. It checks the table's columns first, threads replies onto their conversation's root as core does, and gives each comment a ULID derived from the import and the comment, so re-runs insert nothing twice. Without database access, comments are left out with a note.
+- **Redirects.** Old paths become 301s through the redirects API, except `/comic/<slug>`, which the template already redirects. Query-string addresses (`?p=`, `?comic=`) go into a JSON map for the template's middleware.
+- **Resuming.** Progress is saved after every step in `.emdash-webcomic/imports/<source+site hash>.json`. A failed comic is reported and retried on the next run. Slugs the site already has, live or trashed, are skipped.
 
 **Why it's a CLI (D13).** Parsing exports and downloading thousands of images doesn't fit in 50 ms isolates. The CLI uses `sharp` for slicing and writes through the REST API with an API token.
 

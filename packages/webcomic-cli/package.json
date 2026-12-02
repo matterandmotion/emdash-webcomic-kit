@@ -1,7 +1,7 @@
 {
 	"name": "@matterandmotion/emdash-webcomic-cli",
 	"version": "0.0.0",
-	"description": "Setup checks and schema migrations for webcomic sites on EmDash CMS, from the EmDash Webcomic Kit.",
+	"description": "Setup checks, schema migrations and importers for webcomic sites on EmDash CMS, from the EmDash Webcomic Kit.",
 	"license": "MIT",
 	"type": "module",
 	"bin": {
@@ -44,8 +44,16 @@
 		"access": "public"
 	},
 	"dependencies": {
+		"@emdash-cms/gutenberg-to-portable-text": "^1.6.0",
 		"@matterandmotion/emdash-comics": "workspace:^",
 		"@matterandmotion/emdash-plugin-toolkit": "^0.1.0",
-		"@matterandmotion/emdash-series": "^0.1.0"
+		"@matterandmotion/emdash-series": "^0.1.0",
+		"sax": "^1.4.1"
+	},
+	"optionalDependencies": {
+		"sharp": "^0.35.0"
+	},
+	"devDependencies": {
+		"@types/sax": "^1.2.7"
 	}
 }

@@ -12,6 +12,20 @@ export {
 	SqliteDatabase,
 } from "./database.js";
 export { type Check, type CheckStatus, runDoctor } from "./doctor.js";
+export { MediaFetcher } from "./import/media.js";
+export { type RunResult, runImport } from "./import/run.js";
+export { StateFile } from "./import/state.js";
+export type {
+	ImageSource,
+	ImportPlan,
+	PlannedChapter,
+	PlannedComic,
+	PlannedComment,
+	PlannedSeries,
+	PlannedTerm,
+} from "./import/types.js";
+export { detectSource, planWordPress, type WordPressOptions } from "./import/wordpress.js";
+export { parseWxr, readWxrFile, type Wxr } from "./import/wxr.js";
 export { applyMigrate, type MigratePlan, planMigrate } from "./migrate.js";
 export {
 	type Change,

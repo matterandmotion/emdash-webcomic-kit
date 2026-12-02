@@ -1,11 +1,12 @@
 # @matterandmotion/emdash-webcomic-cli
 
-Setup checks and migrations for webcomic sites on [EmDash CMS](https://github.com/emdash-cms/emdash), built with the [EmDash webcomic kit](https://github.com/matterandmotion/emdash-webcomic-kit).
+Setup checks, migrations and importers for webcomic sites on [EmDash CMS](https://github.com/emdash-cms/emdash), built with the [EmDash webcomic kit](https://github.com/matterandmotion/emdash-webcomic-kit).
 
 - `emdash-webcomic doctor` checks that a site is set up the way the kit's packages expect.
 - `emdash-webcomic migrate` adds what they need: fields, taxonomies, plugin settings and a database index. It never deletes, renames or retypes anything.
+- `emdash-webcomic import wordpress` brings comics over from a WordPress site running Comic Easel, ComicPost, Toocheke or Manga+Press.
 
-> **Status: pre-release (0.x).** Importers for WordPress (WXR) and Tapas come next.
+> **Status: pre-release (0.x).** A Tapas importer comes next.
 
 ## Install
 
@@ -22,7 +23,7 @@ The webcomic template already includes it: run `npm run doctor` and `npm run mig
 
 The CLI talks to your site through EmDash's REST API, and signs in the same way the `emdash` CLI does. It tries, in order:
 
-1. `--token`, then the `EMDASH_TOKEN` environment variable. Create an API token in the admin under **Settings → API Tokens**, with the **admin** scope: `migrate` changes the content model and plugin settings.
+1. `--token`, then the `EMDASH_TOKEN` environment variable. Create an API token in the admin under **Settings → API Tokens**, with the **admin** scope: `migrate` changes the content model and plugin settings, and `import` also adds redirects.
 2. Your `npx emdash login` for that site, while it's still valid. The CLI only reads the saved login and never changes it. If it has expired, run `npx emdash whoami --url <site>` to renew it.
 3. On a local `astro dev` server, EmDash's dev bypass, so nothing is needed.
 
@@ -76,6 +77,38 @@ What it changes:
   - **Cloudflare:** the D1 database bound as `DB` in `wrangler.jsonc`, through the project's `wrangler` (`wrangler d1 execute --remote`), or `--d1 <name>`. Add `--local` for wrangler's local copy.
   - Otherwise it prints the SQL to run yourself.
 
+## `import wordpress`
+
+Brings a WordPress comic site's comics over from its export file (in WordPress: **Tools → Export → All content**):
+
+```
+npx emdash-webcomic import wordpress mycomic.WordPress.2026-12-01.xml --dry-run
+npx emdash-webcomic import wordpress mycomic.WordPress.2026-12-01.xml --url https://mycomic.example
+```
+
+Run `migrate` first, so the site has the fields and taxonomies the comics go into. `--dry-run` reads the export and shows what it found without touching the site.
+
+What comes across:
+
+| From WordPress | Into the kit |
+|---|---|
+| Comic posts (`comic`, or `mangapress_comic`) | Comics, numbered by date within their series, with their slugs. Published ones keep their dates; scheduled ones stay scheduled; drafts, pending and private posts become drafts |
+| The comic's images: the featured image (Comic Easel, Manga+Press), every attached image in order when Comic Easel's gallery option is on, or the images in the post (Toocheke) | Pages, with each image's alt text from the media library. Images taller than 4000 px are split into equal segments, as the comic pages editor does, and every page keeps its file's fingerprint, so a later bulk upload recognises them |
+| Hover text and transcript | The first page's hover text and transcript |
+| The post text (Comic Easel, Manga+Press) or Toocheke's blog text | Creator notes |
+| Toocheke series posts, Manga+Press series | Series, with their description and cover. Comics without a series go into one named after the site (`--series` and `--series-title` to choose) |
+| Chapters, nested ones too | Chapters, numbered in Toocheke's chapter order or by their first comic; a parent chapter, such as a book, becomes the chapter's part |
+| Characters, locations, tags; Comic Easel's content warning | The characters, locations, comic tags and content warnings taxonomies |
+| Toocheke's buy-print link | The comic's print link |
+| Approved and pending comments, with replies | Comments, with their dates and authors. Pingbacks, trackbacks, spam and trash stay behind |
+| Old addresses | Redirects from each comic's old path to its new one. Query-string addresses such as `?p=123` can't be redirected that way, so they go into a map file for the site's middleware |
+
+Images come from the old site over HTTP. If it's offline, or to save time, pass a copy of its `wp-content/uploads` folder with `--uploads <folder>`.
+
+Comments are written to the site's database directly, as EmDash's own WordPress import does, because EmDash's API can only add a comment as a new visitor. So, like the navigation index, they need the database: the local SQLite file, or D1 through wrangler (see `migrate`). Without it the comics are imported and comments are left out, with a note. `--no-comments` leaves them out on purpose.
+
+**Running it again is safe.** Progress is saved after every step in `.emdash-webcomic/imports/` in your site's folder (keep it out of git). If an import stops, or some images couldn't be fetched, run the same command again: it carries on where it stopped and creates nothing twice. Comics whose slug the site already has are skipped and listed.
+
 ## Options
 
 | Option | |
@@ -86,9 +119,13 @@ What it changes:
 | `-d, --database <file>` | SQLite file, for the navigation index |
 | `--d1 <name>` | D1 database, for the navigation index |
 | `--local` | Use wrangler's local D1 copy |
-| `--dry-run` | `migrate`: list the changes only |
-| `-y, --yes` | `migrate`: don't ask |
-| `--json` | Print the result as JSON |
+| `--series <slug>`, `--series-title <title>` | `import`: the series for comics the export doesn't put in one |
+| `--source <name>` | `import`: `comic-easel`, `toocheke` or `manga-press`, when detection gets it wrong |
+| `--uploads <folder>` | `import`: a copy of the old site's `wp-content/uploads` |
+| `--no-comments` | `import`: leave comments out |
+| `--dry-run` | `migrate`, `import`: show what would happen, change nothing |
+| `-y, --yes` | `migrate`, `import`: don't ask |
+| `--json` | `doctor`, `migrate`: print the result as JSON |
 
 ## License
 

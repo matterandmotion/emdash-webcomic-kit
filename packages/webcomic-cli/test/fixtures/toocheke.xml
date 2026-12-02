@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- A Toocheke export, shaped like WordPress's own (WXR 1.2). -->
+<rss version="2.0"
+	xmlns:excerpt="http://wordpress.org/export/1.2/excerpt/"
+	xmlns:content="http://purl.org/rss/1.0/modules/content/"
+	xmlns:dc="http://purl.org/dc/elements/1.1/"
+	xmlns:wp="http://wordpress.org/export/1.2/"
+>
+<channel>
+	<title>Ink &amp; Orbit Studio</title>
+	<link>https://studio.example</link>
+	<wp:base_site_url>https://studio.example</wp:base_site_url>
+	<wp:term><wp:term_id>30</wp:term_id><wp:term_taxonomy><![CDATA[chapters]]></wp:term_taxonomy><wp:term_slug><![CDATA[launch]]></wp:term_slug><wp:term_parent><![CDATA[]]></wp:term_parent><wp:term_name><![CDATA[Launch]]></wp:term_name><wp:termmeta><wp:meta_key><![CDATA[chapter-order]]></wp:meta_key><wp:meta_value><![CDATA[2]]></wp:meta_value></wp:termmeta></wp:term>
+	<wp:term><wp:term_id>31</wp:term_id><wp:term_taxonomy><![CDATA[chapters]]></wp:term_taxonomy><wp:term_slug><![CDATA[prologue]]></wp:term_slug><wp:term_parent><![CDATA[]]></wp:term_parent><wp:term_name><![CDATA[Prologue]]></wp:term_name><wp:termmeta><wp:meta_key><![CDATA[chapter-order]]></wp:meta_key><wp:meta_value><![CDATA[1]]></wp:meta_value></wp:termmeta></wp:term>
+	<wp:term><wp:term_id>32</wp:term_id><wp:term_taxonomy><![CDATA[comic_characters]]></wp:term_taxonomy><wp:term_slug><![CDATA[captain-vega]]></wp:term_slug><wp:term_parent><![CDATA[]]></wp:term_parent><wp:term_name><![CDATA[Captain Vega]]></wp:term_name></wp:term>
+	<wp:term><wp:term_id>33</wp:term_id><wp:term_taxonomy><![CDATA[comic_tags]]></wp:term_taxonomy><wp:term_slug><![CDATA[space]]></wp:term_slug><wp:term_parent><![CDATA[]]></wp:term_parent><wp:term_name><![CDATA[Space]]></wp:term_name></wp:term>
+
+	<item>
+		<title>cover</title>
+		<wp:post_id>150</wp:post_id>
+		<wp:post_name><![CDATA[cover]]></wp:post_name>
+		<wp:status><![CDATA[inherit]]></wp:status>
+		<wp:post_parent>50</wp:post_parent>
+		<wp:post_type><![CDATA[attachment]]></wp:post_type>
+		<wp:attachment_url><![CDATA[https://studio.example/wp-content/uploads/2021/01/cover.png]]></wp:attachment_url>
+	</item>
+	<item>
+		<title>sp-1</title>
+		<wp:post_id>151</wp:post_id>
+		<wp:post_name><![CDATA[sp-1]]></wp:post_name>
+		<wp:status><![CDATA[inherit]]></wp:status>
+		<wp:post_parent>60</wp:post_parent>
+		<wp:post_type><![CDATA[attachment]]></wp:post_type>
+		<wp:attachment_url><![CDATA[https://studio.example/wp-content/uploads/2021/02/sp-1.png]]></wp:attachment_url>
+		<wp:postmeta><wp:meta_key><![CDATA[_wp_attachment_image_alt]]></wp:meta_key><wp:meta_value><![CDATA[Vega at the helm]]></wp:meta_value></wp:postmeta>
+	</item>
+	<item>
+		<title>Star Patrol</title>
+		<link>https://studio.example/series/star-patrol/</link>
+		<content:encoded><![CDATA[<p>Space police on the <em>outer</em> rim.</p>]]></content:encoded>
+		<wp:post_id>50</wp:post_id>
+		<wp:post_date><![CDATA[2021-01-01 00:00:00]]></wp:post_date>
+		<wp:post_date_gmt><![CDATA[2021-01-01 00:00:00]]></wp:post_date_gmt>
+		<wp:post_name><![CDATA[star-patrol]]></wp:post_name>
+		<wp:status><![CDATA[publish]]></wp:status>
+		<wp:post_type><![CDATA[series]]></wp:post_type>
+		<wp:postmeta><wp:meta_key><![CDATA[_thumbnail_id]]></wp:meta_key><wp:meta_value><![CDATA[150]]></wp:meta_value></wp:postmeta>
+	</item>
+	<item>
+		<title>Liftoff</title>
+		<link>https://studio.example/comic/liftoff/</link>
+		<content:encoded><![CDATA[<img class="aligncenter size-full wp-image-151" src="https://studio.example/wp-content/uploads/2021/02/sp-1-1024x1536.png" alt="" width="1024" height="1536" /><img src="https://studio.example/wp-content/uploads/2021/02/sp-2.png" alt="The ship clears the dock" />]]></content:encoded>
+		<wp:post_id>60</wp:post_id>
+		<wp:post_date><![CDATA[2021-02-01 12:00:00]]></wp:post_date>
+		<wp:post_date_gmt><![CDATA[2021-02-01 12:00:00]]></wp:post_date_gmt>
+		<wp:post_name><![CDATA[liftoff]]></wp:post_name>
+		<wp:status><![CDATA[publish]]></wp:status>
+		<wp:post_type><![CDATA[comic]]></wp:post_type>
+		<category domain="chapters" nicename="launch"><![CDATA[Launch]]></category>
+		<category domain="comic_characters" nicename="captain-vega"><![CDATA[Captain Vega]]></category>
+		<category domain="comic_tags" nicename="space"><![CDATA[Space]]></category>
+		<wp:postmeta><wp:meta_key><![CDATA[series_id]]></wp:meta_key><wp:meta_value><![CDATA[50]]></wp:meta_value></wp:postmeta>
+		<wp:postmeta><wp:meta_key><![CDATA[comic_blog_post_editor]]></wp:meta_key><wp:meta_value><![CDATA[<p>We have <strong>liftoff</strong>.</p>]]></wp:meta_value></wp:postmeta>
+		<wp:postmeta><wp:meta_key><![CDATA[comic-hovertext]]></wp:meta_key><wp:meta_value><![CDATA[3, 2, 1…]]></wp:meta_value></wp:postmeta>
+		<wp:postmeta><wp:meta_key><![CDATA[buy_print_url]]></wp:meta_key><wp:meta_value><![CDATA[https://shop.example/liftoff]]></wp:meta_value></wp:postmeta>
+	</item>
+	<item>
+		<title>Before the Launch</title>
+		<link>https://studio.example/comic/before-the-launch/</link>
+		<content:encoded><![CDATA[<p><img src="/wp-content/uploads/2021/01/prologue.png" alt="Empty hangar" /></p>]]></content:encoded>
+		<wp:post_id>61</wp:post_id>
+		<wp:post_date><![CDATA[2021-02-08 12:00:00]]></wp:post_date>
+		<wp:post_date_gmt><![CDATA[2021-02-08 12:00:00]]></wp:post_date_gmt>
+		<wp:post_name><![CDATA[before-the-launch]]></wp:post_name>
+		<wp:status><![CDATA[publish]]></wp:status>
+		<wp:post_type><![CDATA[comic]]></wp:post_type>
+		<category domain="chapters" nicename="prologue"><![CDATA[Prologue]]></category>
+		<wp:postmeta><wp:meta_key><![CDATA[series_id]]></wp:meta_key><wp:meta_value><![CDATA[50]]></wp:meta_value></wp:postmeta>
+	</item>
+	<item>
+		<title>A One-Off</title>
+		<link>https://studio.example/comic/a-one-off/</link>
+		<content:encoded><![CDATA[<img src="https://studio.example/wp-content/uploads/2021/03/one-off.png" />]]></content:encoded>
+		<wp:post_id>62</wp:post_id>
+		<wp:post_date><![CDATA[2021-03-01 12:00:00]]></wp:post_date>
+		<wp:post_date_gmt><![CDATA[2021-03-01 12:00:00]]></wp:post_date_gmt>
+		<wp:post_name><![CDATA[a-one-off]]></wp:post_name>
+		<wp:status><![CDATA[publish]]></wp:status>
+		<wp:post_type><![CDATA[comic]]></wp:post_type>
+	</item>
+</channel>
+</rss>

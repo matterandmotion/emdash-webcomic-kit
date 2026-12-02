@@ -4,6 +4,7 @@ import { parseArgs } from "node:util";
 import { connect, DEFAULT_URL, resolveConnection } from "./connection.js";
 import { chooseDatabase } from "./database.js";
 import { runDoctor } from "./doctor.js";
+import { importWordPress } from "./import/command.js";
 import { applyMigrate, planMigrate } from "./migrate.js";
 import { formatChecks, formatPlan, paint, type Style } from "./output.js";
 import { describeChange } from "./plan.js";
@@ -17,13 +18,18 @@ import {
 import { isLocalUrl } from "./site.js";
 import { explain } from "./state.js";
 
-const HELP = `emdash-webcomic: setup checks and migrations for webcomic sites on EmDash
+const HELP = `emdash-webcomic: setup checks, migrations and imports for webcomic sites on EmDash
 
 Usage
   emdash-webcomic doctor  [options]   Check the site is set up the way the kit expects
   emdash-webcomic migrate [options]   Add what the kit's packages need: fields,
                                       taxonomies, plugin settings and the
                                       navigation index. Never deletes anything.
+  emdash-webcomic import wordpress <export.xml> [options]
+                                      Bring comics over from a WordPress export
+                                      (Comic Easel, ComicPost, Toocheke or
+                                      Manga+Press), with their images, chapters,
+                                      characters and comments
 
 Site
   -u, --url <url>        The site (default: EMDASH_URL, else ${DEFAULT_URL})
@@ -32,17 +38,26 @@ Site
                          on a local astro dev server)
   -H, --header <h>       Extra header "Name: Value", repeatable (also EMDASH_HEADERS)
 
-Database (for the navigation index)
+Database (for the navigation index and imported comments)
   -d, --database <file>  The site's SQLite file (default for a local site:
                          $EMDASH_DATA_DIR/data.db)
       --d1 <name>        A D1 database, through wrangler (default for a remote
                          site: the D1 database bound as DB in wrangler.jsonc)
       --local            Use wrangler's local copy of the D1 database
 
+Import
+      --series <slug>    Series for comics the export doesn't put in one
+                         (default: from the export's site title)
+      --series-title <t> That series' title
+      --source <name>    comic-easel, toocheke or manga-press (default: detected)
+      --uploads <dir>    A copy of the old site's wp-content/uploads, read
+                         instead of downloading each image
+      --no-comments      Leave comments out
+
 Other
-      --dry-run          migrate: show the changes without making them
-  -y, --yes              migrate: make the changes without asking
-      --json             Print the result as JSON
+      --dry-run          migrate, import: show what would happen, change nothing
+  -y, --yes              migrate, import: go ahead without asking
+      --json             doctor, migrate: print the result as JSON
   -h, --help             Show this help
   -v, --version          Show the version
 
@@ -87,11 +102,20 @@ export async function main(argv: readonly string[], io: Io): Promise<number> {
 		io.stdout(HELP);
 		return command || values.help ? 0 : 1;
 	}
-	if (command !== "doctor" && command !== "migrate") {
+	if (command !== "doctor" && command !== "migrate" && command !== "import") {
 		io.stderr(`Unknown command: ${command}\n\n${HELP}`);
 		return 1;
 	}
-	if (positionals.length > 1) {
+	if (command === "import") {
+		if (positionals[1] !== "wordpress" || !positionals[2]) {
+			io.stderr("Usage: emdash-webcomic import wordpress <export.xml> [options]\n");
+			return 1;
+		}
+		if (positionals.length > 3) {
+			io.stderr(`Unexpected argument: ${positionals[3]}\n`);
+			return 1;
+		}
+	} else if (positionals.length > 1) {
 		io.stderr(`Unexpected argument: ${positionals[1]}\n`);
 		return 1;
 	}
@@ -124,6 +148,31 @@ export async function main(argv: readonly string[], io: Io): Promise<number> {
 		wrangler,
 		io.env,
 	);
+
+	if (command === "import") {
+		return importWordPress({
+			file: resolve(io.cwd, positionals[2] ?? ""),
+			workDir: root ?? io.cwd,
+			routes,
+			site,
+			database,
+			options: {
+				series: values.series,
+				seriesTitle: values["series-title"],
+				source: values.source,
+				uploads: values.uploads ? resolve(io.cwd, values.uploads) : undefined,
+				comments: values.comments !== false,
+				dryRun: values["dry-run"] === true,
+				yes: values.yes === true,
+			},
+			style,
+			interactive: io.interactive,
+			stdout: io.stdout,
+			stderr: io.stderr,
+			prompt: io.prompt,
+			...(io.fetch ? { fetch: io.fetch } : {}),
+		});
+	}
 
 	if (command === "doctor") {
 		const checks = await runDoctor({
@@ -193,6 +242,7 @@ function parse(argv: readonly string[]) {
 	return parseArgs({
 		args: [...argv],
 		allowPositionals: true,
+		allowNegative: true,
 		strict: true,
 		options: {
 			url: { type: "string", short: "u" },
@@ -202,6 +252,11 @@ function parse(argv: readonly string[]) {
 			d1: { type: "string" },
 			local: { type: "boolean" },
 			"dry-run": { type: "boolean" },
+			series: { type: "string" },
+			"series-title": { type: "string" },
+			source: { type: "string" },
+			uploads: { type: "string" },
+			comments: { type: "boolean" },
 			yes: { type: "boolean", short: "y" },
 			json: { type: "boolean" },
 			help: { type: "boolean", short: "h" },

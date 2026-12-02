@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import type { WranglerConfig } from "./project.js";
 
@@ -13,6 +14,10 @@ export interface Database {
 	readonly description: string;
 	hasIndex(name: string): Promise<boolean>;
 	execute(sql: string): Promise<void>;
+	/** Rows from a read-only statement. */
+	query(sql: string): Promise<Array<Record<string, unknown>>>;
+	/** Runs many statements, all or nothing where the database allows it. */
+	executeBatch(statements: readonly string[]): Promise<void>;
 }
 
 type SqliteModule = typeof import("node:sqlite");
@@ -63,6 +68,32 @@ export class SqliteDatabase implements Database {
 		const db = await this.#open();
 		try {
 			db.exec(sql);
+		} finally {
+			db.close();
+		}
+	}
+
+	async query(sql: string): Promise<Array<Record<string, unknown>>> {
+		const db = await this.#open();
+		try {
+			return db.prepare(sql).all() as Array<Record<string, unknown>>;
+		} finally {
+			db.close();
+		}
+	}
+
+	async executeBatch(statements: readonly string[]): Promise<void> {
+		if (statements.length === 0) return;
+		const db = await this.#open();
+		try {
+			db.exec("BEGIN");
+			try {
+				for (const statement of statements) db.exec(statement);
+				db.exec("COMMIT");
+			} catch (error) {
+				db.exec("ROLLBACK");
+				throw error;
+			}
 		} finally {
 			db.close();
 		}
@@ -141,12 +172,13 @@ export class D1Database implements Database {
 		];
 	}
 
-	async #execute(sql: string): Promise<unknown> {
+	async #execute(sql: string, file?: string): Promise<unknown> {
 		const local = findBin(this.root, "wrangler");
 		if (!local) {
 			throw new Error("wrangler isn't installed in this project. Run `npm install -D wrangler`.");
 		}
-		const [, ...args] = this.command(sql);
+		const [, ...command] = this.command(sql);
+		const args = file ? [...command.slice(0, -2), "--file", file, "--yes"] : command;
 		const result = await this.run(local, args, this.root);
 		if (result.code !== 0) {
 			throw new Error(`wrangler d1 execute failed: ${wranglerError(result)}`);
@@ -175,6 +207,25 @@ export class D1Database implements Database {
 
 	async execute(sql: string): Promise<void> {
 		await this.#execute(sql);
+	}
+
+	async query(sql: string): Promise<Array<Record<string, unknown>>> {
+		const output = await this.#execute(sql);
+		const first = (Array.isArray(output) ? output[0] : output) as { results?: unknown } | undefined;
+		return Array.isArray(first?.results) ? (first.results as Array<Record<string, unknown>>) : [];
+	}
+
+	/** Through a SQL file, since a long batch won't fit on a command line. */
+	async executeBatch(statements: readonly string[]): Promise<void> {
+		if (statements.length === 0) return;
+		const dir = mkdtempSync(join(tmpdir(), "emdash-webcomic-"));
+		const file = join(dir, "batch.sql");
+		try {
+			writeFileSync(file, `${statements.map((statement) => `${statement};`).join("\n")}\n`);
+			await this.#execute("", file);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
 	}
 }
 

@@ -1,0 +1,264 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- A Comic Easel export, shaped like WordPress's own (WXR 1.2). -->
+<rss version="2.0"
+	xmlns:excerpt="http://wordpress.org/export/1.2/excerpt/"
+	xmlns:content="http://purl.org/rss/1.0/modules/content/"
+	xmlns:wfw="http://wellformedweb.org/CommentAPI/"
+	xmlns:dc="http://purl.org/dc/elements/1.1/"
+	xmlns:wp="http://wordpress.org/export/1.2/"
+>
+<channel>
+	<title>Moonlight Diner</title>
+	<link>https://old.example</link>
+	<description>A comic about a diner that never closes</description>
+	<language>en-US</language>
+	<wp:wxr_version>1.2</wp:wxr_version>
+	<wp:base_site_url>https://old.example</wp:base_site_url>
+	<wp:base_blog_url>https://old.example</wp:base_blog_url>
+	<wp:author><wp:author_id>1</wp:author_id><wp:author_login><![CDATA[artist]]></wp:author_login><wp:author_email><![CDATA[artist@old.example]]></wp:author_email><wp:author_display_name><![CDATA[The Artist]]></wp:author_display_name></wp:author>
+	<wp:category><wp:term_id>1</wp:term_id><wp:category_nicename><![CDATA[uncategorized]]></wp:category_nicename><wp:category_parent><![CDATA[]]></wp:category_parent><wp:cat_name><![CDATA[Uncategorized]]></wp:cat_name></wp:category>
+	<wp:tag><wp:term_id>9</wp:term_id><wp:tag_slug><![CDATA[funny]]></wp:tag_slug><wp:tag_name><![CDATA[Funny]]></wp:tag_name></wp:tag>
+	<wp:term><wp:term_id>2</wp:term_id><wp:term_taxonomy><![CDATA[chapters]]></wp:term_taxonomy><wp:term_slug><![CDATA[book-one]]></wp:term_slug><wp:term_parent><![CDATA[]]></wp:term_parent><wp:term_name><![CDATA[Book One]]></wp:term_name></wp:term>
+	<wp:term><wp:term_id>3</wp:term_id><wp:term_taxonomy><![CDATA[chapters]]></wp:term_taxonomy><wp:term_slug><![CDATA[the-night-shift]]></wp:term_slug><wp:term_parent><![CDATA[book-one]]></wp:term_parent><wp:term_name><![CDATA[The Night Shift]]></wp:term_name></wp:term>
+	<wp:term><wp:term_id>4</wp:term_id><wp:term_taxonomy><![CDATA[chapters]]></wp:term_taxonomy><wp:term_slug><![CDATA[closing-time]]></wp:term_slug><wp:term_parent><![CDATA[book-one]]></wp:term_parent><wp:term_name><![CDATA[Closing Time]]></wp:term_name></wp:term>
+	<wp:term><wp:term_id>5</wp:term_id><wp:term_taxonomy><![CDATA[characters]]></wp:term_taxonomy><wp:term_slug><![CDATA[rosa]]></wp:term_slug><wp:term_parent><![CDATA[]]></wp:term_parent><wp:term_name><![CDATA[Rosa]]></wp:term_name></wp:term>
+	<wp:term><wp:term_id>6</wp:term_id><wp:term_taxonomy><![CDATA[characters]]></wp:term_taxonomy><wp:term_slug><![CDATA[pip]]></wp:term_slug><wp:term_parent><![CDATA[]]></wp:term_parent><wp:term_name><![CDATA[Pip &amp; Co]]></wp:term_name></wp:term>
+	<wp:term><wp:term_id>7</wp:term_id><wp:term_taxonomy><![CDATA[locations]]></wp:term_taxonomy><wp:term_slug><![CDATA[the-diner]]></wp:term_slug><wp:term_parent><![CDATA[]]></wp:term_parent><wp:term_name><![CDATA[The Diner]]></wp:term_name></wp:term>
+
+	<item>
+		<title>page-001</title>
+		<link>https://old.example/comic/open-late/page-001/</link>
+		<wp:post_id>101</wp:post_id>
+		<wp:post_date><![CDATA[2019-03-01 09:00:00]]></wp:post_date>
+		<wp:post_date_gmt><![CDATA[2019-03-01 14:00:00]]></wp:post_date_gmt>
+		<wp:post_name><![CDATA[page-001]]></wp:post_name>
+		<wp:status><![CDATA[inherit]]></wp:status>
+		<wp:post_parent>11</wp:post_parent>
+		<wp:menu_order>0</wp:menu_order>
+		<wp:post_type><![CDATA[attachment]]></wp:post_type>
+		<wp:attachment_url><![CDATA[https://old.example/wp-content/uploads/2019/03/page-001.png]]></wp:attachment_url>
+		<wp:postmeta><wp:meta_key><![CDATA[_wp_attachment_image_alt]]></wp:meta_key><wp:meta_value><![CDATA[Rosa unlocks the diner door at midnight.]]></wp:meta_value></wp:postmeta>
+	</item>
+	<item>
+		<title>page-002</title>
+		<wp:post_id>102</wp:post_id>
+		<wp:post_date><![CDATA[2019-03-08 09:00:00]]></wp:post_date>
+		<wp:post_date_gmt><![CDATA[2019-03-08 14:00:00]]></wp:post_date_gmt>
+		<wp:post_name><![CDATA[page-002]]></wp:post_name>
+		<wp:status><![CDATA[inherit]]></wp:status>
+		<wp:post_parent>12</wp:post_parent>
+		<wp:menu_order>0</wp:menu_order>
+		<wp:post_type><![CDATA[attachment]]></wp:post_type>
+		<wp:attachment_url><![CDATA[https://old.example/wp-content/uploads/2019/03/page-002.png]]></wp:attachment_url>
+	</item>
+	<item>
+		<title>rush-a</title>
+		<wp:post_id>103</wp:post_id>
+		<wp:post_name><![CDATA[rush-a]]></wp:post_name>
+		<wp:status><![CDATA[inherit]]></wp:status>
+		<wp:post_parent>13</wp:post_parent>
+		<wp:menu_order>2</wp:menu_order>
+		<wp:post_type><![CDATA[attachment]]></wp:post_type>
+		<wp:attachment_url><![CDATA[https://old.example/wp-content/uploads/2019/03/rush-a.png]]></wp:attachment_url>
+	</item>
+	<item>
+		<title>rush-b</title>
+		<wp:post_id>104</wp:post_id>
+		<wp:post_name><![CDATA[rush-b]]></wp:post_name>
+		<wp:status><![CDATA[inherit]]></wp:status>
+		<wp:post_parent>13</wp:post_parent>
+		<wp:menu_order>1</wp:menu_order>
+		<wp:post_type><![CDATA[attachment]]></wp:post_type>
+		<wp:attachment_url><![CDATA[https://old.example/wp-content/uploads/2019/03/rush-b.png]]></wp:attachment_url>
+	</item>
+	<item>
+		<title>last-call</title>
+		<wp:post_id>105</wp:post_id>
+		<wp:post_name><![CDATA[last-call]]></wp:post_name>
+		<wp:status><![CDATA[inherit]]></wp:status>
+		<wp:post_parent>14</wp:post_parent>
+		<wp:menu_order>0</wp:menu_order>
+		<wp:post_type><![CDATA[attachment]]></wp:post_type>
+		<wp:attachment_url><![CDATA[https://old.example/wp-content/uploads/2019/04/last-call.png]]></wp:attachment_url>
+	</item>
+
+	<item>
+		<title>Open Late</title>
+		<link>https://old.example/comic/open-late/</link>
+		<pubDate>Fri, 01 Mar 2019 14:00:00 +0000</pubDate>
+		<dc:creator><![CDATA[artist]]></dc:creator>
+		<guid isPermaLink="false">https://old.example/?post_type=comic&#038;p=11</guid>
+		<description></description>
+		<content:encoded><![CDATA[<p>The first page! Thanks for reading.</p>]]></content:encoded>
+		<excerpt:encoded><![CDATA[]]></excerpt:encoded>
+		<wp:post_id>11</wp:post_id>
+		<wp:post_date><![CDATA[2019-03-01 09:00:00]]></wp:post_date>
+		<wp:post_date_gmt><![CDATA[2019-03-01 14:00:00]]></wp:post_date_gmt>
+		<wp:comment_status><![CDATA[open]]></wp:comment_status>
+		<wp:post_name><![CDATA[open-late]]></wp:post_name>
+		<wp:status><![CDATA[publish]]></wp:status>
+		<wp:post_parent>0</wp:post_parent>
+		<wp:menu_order>0</wp:menu_order>
+		<wp:post_type><![CDATA[comic]]></wp:post_type>
+		<wp:post_password><![CDATA[]]></wp:post_password>
+		<category domain="chapters" nicename="the-night-shift"><![CDATA[The Night Shift]]></category>
+		<category domain="characters" nicename="rosa"><![CDATA[Rosa]]></category>
+		<category domain="locations" nicename="the-diner"><![CDATA[The Diner]]></category>
+		<category domain="post_tag" nicename="funny"><![CDATA[Funny]]></category>
+		<wp:postmeta><wp:meta_key><![CDATA[_thumbnail_id]]></wp:meta_key><wp:meta_value><![CDATA[101]]></wp:meta_value></wp:postmeta>
+		<wp:postmeta><wp:meta_key><![CDATA[comic-hovertext]]></wp:meta_key><wp:meta_value><![CDATA[Coffee&#039;s on]]></wp:meta_value></wp:postmeta>
+		<wp:postmeta><wp:meta_key><![CDATA[transcript]]></wp:meta_key><wp:meta_value><![CDATA[ROSA: Open late.<br />PIP: Again?]]></wp:meta_value></wp:postmeta>
+		<wp:comment>
+			<wp:comment_id>501</wp:comment_id>
+			<wp:comment_author><![CDATA[Reader One]]></wp:comment_author>
+			<wp:comment_author_email><![CDATA[one@readers.example]]></wp:comment_author_email>
+			<wp:comment_author_url>https://one.example</wp:comment_author_url>
+			<wp:comment_author_IP><![CDATA[192.0.2.1]]></wp:comment_author_IP>
+			<wp:comment_date><![CDATA[2019-03-01 10:00:00]]></wp:comment_date>
+			<wp:comment_date_gmt><![CDATA[2019-03-01 15:00:00]]></wp:comment_date_gmt>
+			<wp:comment_content><![CDATA[Love the colours!]]></wp:comment_content>
+			<wp:comment_approved><![CDATA[1]]></wp:comment_approved>
+			<wp:comment_type><![CDATA[comment]]></wp:comment_type>
+			<wp:comment_parent>0</wp:comment_parent>
+			<wp:comment_user_id>0</wp:comment_user_id>
+		</wp:comment>
+		<wp:comment>
+			<wp:comment_id>502</wp:comment_id>
+			<wp:comment_author><![CDATA[The Artist]]></wp:comment_author>
+			<wp:comment_author_email><![CDATA[artist@old.example]]></wp:comment_author_email>
+			<wp:comment_date><![CDATA[2019-03-01 11:00:00]]></wp:comment_date>
+			<wp:comment_date_gmt><![CDATA[2019-03-01 16:00:00]]></wp:comment_date_gmt>
+			<wp:comment_content><![CDATA[Thank you! It's 'Diner Blue'.]]></wp:comment_content>
+			<wp:comment_approved><![CDATA[1]]></wp:comment_approved>
+			<wp:comment_type><![CDATA[]]></wp:comment_type>
+			<wp:comment_parent>501</wp:comment_parent>
+			<wp:comment_user_id>1</wp:comment_user_id>
+		</wp:comment>
+		<wp:comment>
+			<wp:comment_id>503</wp:comment_id>
+			<wp:comment_author><![CDATA[Reader Two]]></wp:comment_author>
+			<wp:comment_author_email><![CDATA[two@readers.example]]></wp:comment_author_email>
+			<wp:comment_date><![CDATA[2019-03-02 10:00:00]]></wp:comment_date>
+			<wp:comment_date_gmt><![CDATA[2019-03-02 15:00:00]]></wp:comment_date_gmt>
+			<wp:comment_content><![CDATA[Same, the blue is great.]]></wp:comment_content>
+			<wp:comment_approved><![CDATA[0]]></wp:comment_approved>
+			<wp:comment_type><![CDATA[comment]]></wp:comment_type>
+			<wp:comment_parent>502</wp:comment_parent>
+		</wp:comment>
+		<wp:comment>
+			<wp:comment_id>504</wp:comment_id>
+			<wp:comment_author><![CDATA[Some Blog]]></wp:comment_author>
+			<wp:comment_date_gmt><![CDATA[2019-03-03 15:00:00]]></wp:comment_date_gmt>
+			<wp:comment_content><![CDATA[[...] linked here [...]]]></wp:comment_content>
+			<wp:comment_approved><![CDATA[1]]></wp:comment_approved>
+			<wp:comment_type><![CDATA[pingback]]></wp:comment_type>
+			<wp:comment_parent>0</wp:comment_parent>
+		</wp:comment>
+		<wp:comment>
+			<wp:comment_id>505</wp:comment_id>
+			<wp:comment_author><![CDATA[Buy Now]]></wp:comment_author>
+			<wp:comment_date_gmt><![CDATA[2019-03-03 16:00:00]]></wp:comment_date_gmt>
+			<wp:comment_content><![CDATA[cheap stuff]]></wp:comment_content>
+			<wp:comment_approved><![CDATA[spam]]></wp:comment_approved>
+			<wp:comment_type><![CDATA[comment]]></wp:comment_type>
+			<wp:comment_parent>0</wp:comment_parent>
+		</wp:comment>
+	</item>
+	<item>
+		<title>Regulars</title>
+		<link>https://old.example/2019/03/08/regulars/</link>
+		<content:encoded><![CDATA[]]></content:encoded>
+		<wp:post_id>12</wp:post_id>
+		<wp:post_date><![CDATA[2019-03-08 09:00:00]]></wp:post_date>
+		<wp:post_date_gmt><![CDATA[2019-03-08 14:00:00]]></wp:post_date_gmt>
+		<wp:post_name><![CDATA[regulars]]></wp:post_name>
+		<wp:status><![CDATA[publish]]></wp:status>
+		<wp:post_parent>0</wp:post_parent>
+		<wp:menu_order>0</wp:menu_order>
+		<wp:post_type><![CDATA[comic]]></wp:post_type>
+		<category domain="chapters" nicename="the-night-shift"><![CDATA[The Night Shift]]></category>
+		<category domain="characters" nicename="pip"><![CDATA[Pip &amp; Co]]></category>
+		<wp:postmeta><wp:meta_key><![CDATA[_thumbnail_id]]></wp:meta_key><wp:meta_value><![CDATA[102]]></wp:meta_value></wp:postmeta>
+		<wp:postmeta><wp:meta_key><![CDATA[comic-content-warning]]></wp:meta_key><wp:meta_value><![CDATA[Mild peril]]></wp:meta_value></wp:postmeta>
+	</item>
+	<item>
+		<title>Rush Hour</title>
+		<link>https://old.example/comic/rush-hour/</link>
+		<content:encoded><![CDATA[<p>A two-pager.</p>]]></content:encoded>
+		<wp:post_id>13</wp:post_id>
+		<wp:post_date><![CDATA[2019-03-15 09:00:00]]></wp:post_date>
+		<wp:post_date_gmt><![CDATA[2019-03-15 14:00:00]]></wp:post_date_gmt>
+		<wp:post_name><![CDATA[rush-hour]]></wp:post_name>
+		<wp:status><![CDATA[publish]]></wp:status>
+		<wp:post_parent>0</wp:post_parent>
+		<wp:menu_order>0</wp:menu_order>
+		<wp:post_type><![CDATA[comic]]></wp:post_type>
+		<category domain="chapters" nicename="closing-time"><![CDATA[Closing Time]]></category>
+		<wp:postmeta><wp:meta_key><![CDATA[_thumbnail_id]]></wp:meta_key><wp:meta_value><![CDATA[103]]></wp:meta_value></wp:postmeta>
+		<wp:postmeta><wp:meta_key><![CDATA[comic-gallery]]></wp:meta_key><wp:meta_value><![CDATA[1]]></wp:meta_value></wp:postmeta>
+		<wp:postmeta><wp:meta_key><![CDATA[comic-gallery-full]]></wp:meta_key><wp:meta_value><![CDATA[1]]></wp:meta_value></wp:postmeta>
+	</item>
+	<item>
+		<title>Last Call</title>
+		<link>https://old.example/?post_type=comic&amp;p=14</link>
+		<content:encoded><![CDATA[]]></content:encoded>
+		<wp:post_id>14</wp:post_id>
+		<wp:post_date><![CDATA[2099-01-01 09:00:00]]></wp:post_date>
+		<wp:post_date_gmt><![CDATA[2099-01-01 14:00:00]]></wp:post_date_gmt>
+		<wp:post_name><![CDATA[last-call]]></wp:post_name>
+		<wp:status><![CDATA[future]]></wp:status>
+		<wp:post_parent>0</wp:post_parent>
+		<wp:menu_order>0</wp:menu_order>
+		<wp:post_type><![CDATA[comic]]></wp:post_type>
+		<category domain="chapters" nicename="closing-time"><![CDATA[Closing Time]]></category>
+		<wp:postmeta><wp:meta_key><![CDATA[_thumbnail_id]]></wp:meta_key><wp:meta_value><![CDATA[105]]></wp:meta_value></wp:postmeta>
+	</item>
+	<item>
+		<title>Unfinished</title>
+		<link>https://old.example/?post_type=comic&amp;p=15</link>
+		<content:encoded><![CDATA[]]></content:encoded>
+		<wp:post_id>15</wp:post_id>
+		<wp:post_date><![CDATA[2019-05-01 09:00:00]]></wp:post_date>
+		<wp:post_date_gmt><![CDATA[0000-00-00 00:00:00]]></wp:post_date_gmt>
+		<wp:post_name><![CDATA[]]></wp:post_name>
+		<wp:status><![CDATA[draft]]></wp:status>
+		<wp:post_parent>0</wp:post_parent>
+		<wp:menu_order>0</wp:menu_order>
+		<wp:post_type><![CDATA[comic]]></wp:post_type>
+		<wp:postmeta><wp:meta_key><![CDATA[_thumbnail_id]]></wp:meta_key><wp:meta_value><![CDATA[101]]></wp:meta_value></wp:postmeta>
+	</item>
+	<item>
+		<title>Missing Art</title>
+		<link>https://old.example/comic/missing-art/</link>
+		<content:encoded><![CDATA[<p>Oops</p>]]></content:encoded>
+		<wp:post_id>16</wp:post_id>
+		<wp:post_date><![CDATA[2019-03-20 09:00:00]]></wp:post_date>
+		<wp:post_date_gmt><![CDATA[2019-03-20 14:00:00]]></wp:post_date_gmt>
+		<wp:post_name><![CDATA[missing-art]]></wp:post_name>
+		<wp:status><![CDATA[publish]]></wp:status>
+		<wp:post_type><![CDATA[comic]]></wp:post_type>
+	</item>
+	<item>
+		<title>Binned</title>
+		<wp:post_id>17</wp:post_id>
+		<wp:post_date><![CDATA[2019-03-21 09:00:00]]></wp:post_date>
+		<wp:post_date_gmt><![CDATA[2019-03-21 14:00:00]]></wp:post_date_gmt>
+		<wp:post_name><![CDATA[binned__trashed]]></wp:post_name>
+		<wp:status><![CDATA[trash]]></wp:status>
+		<wp:post_type><![CDATA[comic]]></wp:post_type>
+		<wp:postmeta><wp:meta_key><![CDATA[_thumbnail_id]]></wp:meta_key><wp:meta_value><![CDATA[102]]></wp:meta_value></wp:postmeta>
+	</item>
+	<item>
+		<title>Diner news</title>
+		<link>https://old.example/2019/03/diner-news/</link>
+		<content:encoded><![CDATA[<p>We have a new page schedule.</p>]]></content:encoded>
+		<wp:post_id>20</wp:post_id>
+		<wp:post_date><![CDATA[2019-03-02 09:00:00]]></wp:post_date>
+		<wp:post_date_gmt><![CDATA[2019-03-02 14:00:00]]></wp:post_date_gmt>
+		<wp:post_name><![CDATA[diner-news]]></wp:post_name>
+		<wp:status><![CDATA[publish]]></wp:status>
+		<wp:post_type><![CDATA[post]]></wp:post_type>
+		<category domain="category" nicename="uncategorized"><![CDATA[Uncategorized]]></category>
+	</item>
+</channel>
+</rss>

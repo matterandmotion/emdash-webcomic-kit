@@ -94,6 +94,30 @@ export interface ContentSummary {
 	id: string;
 	slug: string | null;
 	status: string;
+	data?: Record<string, unknown>;
+}
+
+/** A media item as the upload route returns it. */
+export interface MediaItem {
+	id: string;
+	filename: string;
+	mimeType: string;
+	url?: string;
+	storageKey?: string;
+	width?: number | null;
+	height?: number | null;
+	alt?: string | null;
+	blurhash?: string | null;
+	dominantColor?: string | null;
+	provider?: string;
+	meta?: Record<string, unknown> | null;
+}
+
+export interface SiteTerm {
+	id: string;
+	slug: string;
+	label: string;
+	children?: SiteTerm[];
 }
 
 export interface FieldInput {
@@ -212,13 +236,14 @@ export class Site {
 			headers["X-EmDash-Request"] = "1";
 			headers.Origin = new URL(this.url).origin;
 		}
-		if (body !== undefined) headers["Content-Type"] = "application/json";
+		const form = body instanceof FormData;
+		if (body !== undefined && !form) headers["Content-Type"] = "application/json";
 
 		const response = await this.#fetch(`${this.url}/_emdash/api/${path}`, {
 			method,
 			headers,
 			redirect: "manual",
-			...(body === undefined ? {} : { body: JSON.stringify(body) }),
+			...(body === undefined ? {} : { body: form ? body : JSON.stringify(body) }),
 		});
 		const text = await response.text();
 		let json: unknown;
@@ -315,13 +340,136 @@ export class Site {
 		await this.request("PUT", `admin/plugins/${encodeURIComponent(id)}/settings`, { values });
 	}
 
-	/** One page of a collection's entries (any status). */
+	/** One page of a collection's entries (any status), or of its trash. */
 	list(
 		collection: string,
-		options: { limit?: number; cursor?: string } = {},
+		options: { limit?: number; cursor?: string; trash?: boolean } = {},
 	): Promise<{ items: ContentSummary[]; nextCursor?: string }> {
 		const query = new URLSearchParams({ limit: String(options.limit ?? 100) });
 		if (options.cursor) query.set("cursor", options.cursor);
-		return this.request("GET", `content/${encodeURIComponent(collection)}?${query}`);
+		const trash = options.trash ? "/trash" : "";
+		return this.request("GET", `content/${encodeURIComponent(collection)}${trash}?${query}`);
+	}
+
+	/** Every entry in a collection, or in its trash. */
+	async listAll(collection: string, options: { trash?: boolean } = {}): Promise<ContentSummary[]> {
+		const items: ContentSummary[] = [];
+		let cursor: string | undefined;
+		do {
+			const page = await this.list(collection, { ...options, ...(cursor ? { cursor } : {}) });
+			items.push(...page.items);
+			cursor = page.nextCursor;
+		} while (cursor);
+		return items;
+	}
+
+	/** An entry by ID or slug, or null. */
+	async getContent(collection: string, idOrSlug: string): Promise<ContentSummary | null> {
+		try {
+			const data = await this.request<{ item: ContentSummary }>(
+				"GET",
+				`content/${encodeURIComponent(collection)}/${encodeURIComponent(idOrSlug)}`,
+			);
+			return data.item;
+		} catch (error) {
+			if (error instanceof SiteError && error.status === 404) return null;
+			throw error;
+		}
+	}
+
+	/** Creates a draft. */
+	async createContent(
+		collection: string,
+		input: { slug: string; data: Record<string, unknown> },
+	): Promise<ContentSummary> {
+		const data = await this.request<{ item: ContentSummary }>(
+			"POST",
+			`content/${encodeURIComponent(collection)}`,
+			input,
+		);
+		return data.item;
+	}
+
+	/** Publishes an entry, backdated to `publishedAt` when given. */
+	async publishContent(collection: string, id: string, publishedAt?: string): Promise<void> {
+		await this.request(
+			"POST",
+			`content/${encodeURIComponent(collection)}/${encodeURIComponent(id)}/publish`,
+			publishedAt ? { publishedAt } : {},
+		);
+	}
+
+	async scheduleContent(collection: string, id: string, scheduledAt: string): Promise<void> {
+		await this.request(
+			"POST",
+			`content/${encodeURIComponent(collection)}/${encodeURIComponent(id)}/schedule`,
+			{ scheduledAt },
+		);
+	}
+
+	async uploadMedia(
+		bytes: Uint8Array,
+		filename: string,
+		mimeType: string,
+		alt?: string,
+	): Promise<MediaItem> {
+		const form = new FormData();
+		form.append("file", new Blob([new Uint8Array(bytes)], { type: mimeType }), filename);
+		if (alt) form.append("alt", alt);
+		return (await this.request<{ item: MediaItem }>("POST", "media", form)).item;
+	}
+
+	/** A taxonomy's terms, flattened. */
+	async terms(taxonomy: string): Promise<SiteTerm[]> {
+		const data = await this.request<{ terms: SiteTerm[] }>(
+			"GET",
+			`taxonomies/${encodeURIComponent(taxonomy)}/terms`,
+		);
+		const flat: SiteTerm[] = [];
+		const walk = (terms: SiteTerm[]) => {
+			for (const term of terms) {
+				flat.push(term);
+				if (term.children?.length) walk(term.children);
+			}
+		};
+		walk(data.terms ?? []);
+		return flat;
+	}
+
+	async createTerm(taxonomy: string, input: { slug: string; label: string }): Promise<SiteTerm> {
+		const data = await this.request<{ term: SiteTerm }>(
+			"POST",
+			`taxonomies/${encodeURIComponent(taxonomy)}/terms`,
+			input,
+		);
+		return data.term;
+	}
+
+	async setTerms(
+		collection: string,
+		id: string,
+		taxonomy: string,
+		termIds: string[],
+	): Promise<void> {
+		await this.request(
+			"POST",
+			`content/${encodeURIComponent(collection)}/${encodeURIComponent(id)}/terms/${encodeURIComponent(taxonomy)}`,
+			{ termIds },
+		);
+	}
+
+	/** Adds a 301 redirect. Returns false when one from `source` already exists. */
+	async createRedirect(input: {
+		source: string;
+		destination: string;
+		groupName?: string;
+	}): Promise<boolean> {
+		try {
+			await this.request("POST", "redirects", { ...input, type: 301 });
+			return true;
+		} catch (error) {
+			if (error instanceof SiteError && error.status === 409) return false;
+			throw error;
+		}
 	}
 }
