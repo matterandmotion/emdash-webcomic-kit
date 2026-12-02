@@ -11,7 +11,7 @@ allowBuilds:
 minimumReleaseAgeExclude:
   - "@matterandmotion/emdash-plugin-toolkit@0.1.0"
   - "@matterandmotion/emdash-feeds@0.1.0"
-  - "@matterandmotion/emdash-notify@0.1.0"
+  - "@matterandmotion/emdash-notify@0.2.0"
   - "@matterandmotion/emdash-series@0.1.1"
   - "@matterandmotion/emdash-engagement@0.1.1"
 

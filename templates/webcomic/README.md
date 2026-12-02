@@ -37,13 +37,14 @@ Every page advertises the comic and news feeds; series and comic pages add their
 
 ## Email updates
 
-Readers subscribe at `/subscribe` and confirm by email; every email links to a page where they can unsubscribe. To send them:
+Readers subscribe at `/subscribe` and confirm by email; every email links to a page where they can unsubscribe. `pnpm migrate` has already set notify's **Collections** to `comics`. To send the emails, pick one:
 
-1. Create a [Resend](https://resend.com) account, verify your sending domain, and create an API key.
-2. Set `EMDASH_ENCRYPTION_KEY` (a Worker secret on Cloudflare): EmDash encrypts the API key with it. Keep a copy with your backups.
-3. In the admin, under **Plugins → Notify**, enter the API key and a from address on your domain. `pnpm migrate` has already set **Collections** to `comics`.
+- **The site's own email (SMTP)**, for a small list. Set up EmDash's email settings with your email provider's SMTP details (port 587 or 465), in the admin or with `EMAIL_SMTP_*` variables. Notify uses it when no Resend key is set. It sends about 10 to 20 emails a minute, and the emails have no one-click unsubscribe button in mail apps or automatic bounce handling.
+- **[Resend](https://resend.com)**, for a larger list. Verify your sending domain and create an API key, then under **Plugins → Notify** enter the key and a from address on that domain. It sends up to 600 emails a minute, with one-click unsubscribe and bounce handling.
 
-Until then the form answers that email updates aren't set up yet. Comics are sent by a task that runs every minute: on Cloudflare that's the cron trigger in `wrangler.jsonc`. The plugin's README covers bounces and its other settings.
+Either way, set `EMDASH_ENCRYPTION_KEY` first (a Worker secret on Cloudflare) if you save a password or API key in the admin: EmDash encrypts it with that key. Keep a copy with your backups.
+
+Until one is set up, the form answers that email updates aren't set up yet. Comics are sent by a task that runs every minute: on Cloudflare that's the cron trigger in `wrangler.jsonc`. The plugin's README covers bounces and its other settings.
 
 ## Old links
 
