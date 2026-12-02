@@ -12,7 +12,10 @@
 		{
 			"description": "Track EmDash releases together so CI tests each new minor",
 			"matchPackageNames": ["emdash", "@emdash-cms/**"],
-			"groupName": "emdash"
+			"groupName": "emdash",
+			"prBodyNotes": [
+				"**Before merging:** go through [docs/emdash-upgrades.md](https://github.com/matterandmotion/emdash-webcomic-kit/blob/main/docs/emdash-upgrades.md). The kit writes comments and an index outside EmDash's APIs, and an update can change what they rely on."
+			]
 		},
 		{
 			"description": "The engines field states the oldest supported Node, so never raise it automatically",

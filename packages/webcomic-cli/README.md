@@ -105,7 +105,7 @@ What comes across:
 
 Images come from the old site over HTTP. If it's offline, or to save time, pass a copy of its `wp-content/uploads` folder with `--uploads <folder>`.
 
-Comments are written to the site's database directly, as EmDash's own WordPress import does, because EmDash's API can only add a comment as a new visitor. So, like the navigation index, they need the database: the local SQLite file, or D1 through wrangler (see `migrate`). Without it the comics are imported and comments are left out, with a note. `--no-comments` leaves them out on purpose.
+Comments are written to the site's database directly, as EmDash's own WordPress import does, because EmDash's API can only add a comment as a new visitor. So, like the navigation index, they need the database: the local SQLite file, or D1 through wrangler (see `migrate`). Without it the comics are imported and comments are left out, with a note. `--no-comments` leaves them out on purpose. Comments are written before their comics are published, because a direct write doesn't clear EmDash's caches. If some can't be written, the comics are still published, and running the command again adds the missing comments.
 
 **Running it again is safe.** Progress is saved after every step in `.emdash-webcomic/imports/` in your site's folder (keep it out of git). If an import stops, or some images couldn't be fetched, run the same command again: it carries on where it stopped and creates nothing twice. Comics whose slug the site already has are skipped and listed.
 

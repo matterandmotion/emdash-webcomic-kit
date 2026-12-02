@@ -15,9 +15,14 @@ import sharp from "sharp";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { planSegments as comicsPlanSegments } from "../../comics/src/admin/segments.js";
 import { type Io, main } from "../src/cli.js";
-import { SqliteDatabase } from "../src/database.js";
+import { type Database, SqliteDatabase } from "../src/database.js";
 import { stableUlid } from "../src/import/comments.js";
-import { planSegments } from "../src/import/media.js";
+import { MediaFetcher, planSegments } from "../src/import/media.js";
+import { runImport } from "../src/import/run.js";
+import { StateFile } from "../src/import/state.js";
+import { planWordPress } from "../src/import/wordpress.js";
+import { readWxrFile } from "../src/import/wxr.js";
+import { Site } from "../src/site.js";
 import { createFakeSite, type FakeEntry } from "./fake-site.js";
 
 const FIXTURE = fileURLToPath(new URL("./fixtures/comic-easel.xml", import.meta.url));
@@ -332,6 +337,76 @@ describe("import wordpress", () => {
 			/! Comments left out: No database to write them to: There's no SQLite file/,
 		);
 		expect(existsSync(join(dir, ".emdash-webcomic"))).toBe(true);
+	});
+});
+
+describe("import order", () => {
+	/** The SQLite file, noting each comic's status when its comments were written. */
+	function watchedDatabase(site: ReturnType<typeof createFakeSite>, failFirst = false) {
+		const sqlite = new SqliteDatabase(dbPath);
+		const statuses: string[] = [];
+		let fail = failFirst;
+		const database: Database = {
+			description: "test database",
+			hasIndex: (name) => sqlite.hasIndex(name),
+			execute: (sql) => sqlite.execute(sql),
+			query: (sql) => sqlite.query(sql),
+			executeBatch: async (statements) => {
+				if (fail) {
+					fail = false;
+					throw new Error("database is locked");
+				}
+				for (const entry of entries(site, "comics")) {
+					if (statements.some((sql) => sql.includes(`'${entry.id}'`))) {
+						statuses.push(`${entry.slug} ${entry.status}`);
+					}
+				}
+				await sqlite.executeBatch(statements);
+			},
+		};
+		return { database, statuses };
+	}
+
+	async function importWith(
+		site: ReturnType<typeof createFakeSite>,
+		fetchAll: typeof fetch,
+		database: Database,
+	) {
+		const plan = planWordPress(await readWxrFile(FIXTURE));
+		const { file } = StateFile.open(join(dir, "state.json"), "http://localhost:4321");
+		return runImport(plan, {
+			site: new Site({ url: "http://localhost:4321", token: site.token, fetch: fetchAll }),
+			fetcher: new MediaFetcher({ fetch: fetchAll }),
+			database,
+			state: file,
+			importKey: "test",
+		});
+	}
+
+	it("writes comments before the comic is published, so no cache predates them", async () => {
+		const { site, fetchAll } = setup();
+		const { database, statuses } = watchedDatabase(site);
+		const result = await importWith(site, fetchAll, database);
+		expect(result.comments).toEqual({ imported: 3 });
+		expect(statuses).toEqual(["open-late draft"]);
+		expect(entries(site, "comics").find((entry) => entry.slug === "open-late")?.status).toBe(
+			"published",
+		);
+	});
+
+	it("still publishes when comments can't be written, and adds them on the next run", async () => {
+		const { site, fetchAll } = setup();
+		const { database } = watchedDatabase(site, true);
+		const first = await importWith(site, fetchAll, database);
+		expect(first.comments.skipped).toBe(
+			"Some couldn't be written (database is locked). Run the same command again to add them.",
+		);
+		expect(first.comics).toEqual({ published: 3, scheduled: 1, drafts: 1 });
+		expect(await new SqliteDatabase(dbPath).query("SELECT id FROM _emdash_comments")).toEqual([]);
+
+		const second = await importWith(site, fetchAll, database);
+		expect(second.comments).toEqual({ imported: 3 });
+		expect(second.comics).toEqual({ published: 0, scheduled: 0, drafts: 0 });
 	});
 });
 

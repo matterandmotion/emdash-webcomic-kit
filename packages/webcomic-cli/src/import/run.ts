@@ -13,6 +13,11 @@ import type { ImageSource, ImportPlan, PlannedComic, PlannedTerm } from "./types
  * state file as soon as it's done, so a stopped import resumes where it left
  * off and a finished one can be run again safely. A comic that fails is
  * reported and skipped; running the import again retries it.
+ *
+ * Comics are created as drafts, then their comments are written, then they're
+ * published. Comments go into the database directly (see comments.ts), which
+ * doesn't clear EmDash's caches; written before publishing, they're already
+ * there when a comic's page and comment list are first rendered and cached.
  */
 
 export interface RunContext {
@@ -231,8 +236,9 @@ export async function runImport(plan: ImportPlan, ctx: RunContext): Promise<RunR
 		file.save();
 	}
 
-	// Comics.
+	// Comics, created as drafts.
 	const total = plan.comics.length;
+	const created: Array<{ comic: PlannedComic; id: string }> = [];
 	for (const [index, comic] of plan.comics.entries()) {
 		const progress = state.comics[comic.sourceId];
 		if (progress?.done) continue;
@@ -243,13 +249,13 @@ export async function runImport(plan: ImportPlan, ctx: RunContext): Promise<RunR
 		}
 		log(`[${index + 1}/${total}] ${comic.title}`);
 		try {
-			await importComic(comic, progress?.id);
+			created.push({ comic, id: await createComic(comic, progress?.id) });
 		} catch (error) {
 			result.failed.push({ title: comic.title, error: explain(error) });
 		}
 	}
 
-	async function importComic(comic: PlannedComic, existingId: string | undefined) {
+	async function createComic(comic: PlannedComic, existingId: string | undefined) {
 		let id = existingId;
 		if (!id) {
 			const pages: Array<Record<string, unknown>> = [];
@@ -285,8 +291,8 @@ export async function runImport(plan: ImportPlan, ctx: RunContext): Promise<RunR
 					warn(`A thumbnail couldn't be fetched (${comic.title}): ${explain(error)}`);
 				}
 			}
-			const created = await site.createContent(kit.collection, { slug: comic.slug, data });
-			id = created.id;
+			const entry = await site.createContent(kit.collection, { slug: comic.slug, data });
+			id = entry.id;
 			state.comics[comic.sourceId] = { id, slug: comic.slug, done: false };
 			file.save();
 		}
@@ -302,25 +308,17 @@ export async function runImport(plan: ImportPlan, ctx: RunContext): Promise<RunR
 		for (const [taxonomy, ids] of byTaxonomy) {
 			await site.setTerms(kit.collection, id, taxonomy, ids);
 		}
-
-		if (comic.status === "scheduled" && Date.parse(comic.date) > now.getTime()) {
-			await site.scheduleContent(kit.collection, id, comic.date);
-			result.comics.scheduled++;
-		} else if (comic.status === "draft") {
-			result.comics.drafts++;
-		} else {
-			await site.publishContent(kit.collection, id, comic.date);
-			result.comics.published++;
-		}
-		state.comics[comic.sourceId] = { id, slug: comic.slug, done: true };
-		file.save();
+		return id;
 	}
 
-	const imported = plan.comics.filter((comic) => state.comics[comic.sourceId]?.done);
-
-	// Comments.
-	const withComments = imported.filter(
-		(comic) => comic.comments.length > 0 && !state.comments[comic.sourceId],
+	// Comments, for every comic on the site so far that still needs them. A
+	// failure here is reported and doesn't stop the comics being published;
+	// the next run writes the comments that are missing.
+	const withComments = plan.comics.filter(
+		(comic) =>
+			comic.comments.length > 0 &&
+			state.comics[comic.sourceId]?.id &&
+			!state.comments[comic.sourceId],
 	);
 	if (withComments.length > 0) {
 		const database = ctx.database;
@@ -345,18 +343,44 @@ export async function runImport(plan: ImportPlan, ctx: RunContext): Promise<RunR
 				batchComics = [];
 				batchCount = 0;
 			};
-			for (const comic of withComments) {
-				const contentId = state.comics[comic.sourceId]?.id;
-				if (!contentId) continue;
-				const rows = commentRows(ctx.importKey, kit.collection, contentId, comic.comments);
-				batch.push(...insertStatements(rows));
-				batchComics.push(comic);
-				batchCount += rows.length;
-				if (batch.length >= 200) await flush();
+			try {
+				for (const comic of withComments) {
+					const contentId = state.comics[comic.sourceId]?.id;
+					if (!contentId) continue;
+					const rows = commentRows(ctx.importKey, kit.collection, contentId, comic.comments);
+					batch.push(...insertStatements(rows));
+					batchComics.push(comic);
+					batchCount += rows.length;
+					if (batch.length >= 200) await flush();
+				}
+				await flush();
+			} catch (error) {
+				result.comments.skipped = `Some couldn't be written (${explain(error)}). Run the same command again to add them.`;
 			}
-			await flush();
 		}
 	}
+
+	// Publishing.
+	if (created.length > 0) log("Publishing…");
+	for (const { comic, id } of created) {
+		try {
+			if (comic.status === "scheduled" && Date.parse(comic.date) > now.getTime()) {
+				await site.scheduleContent(kit.collection, id, comic.date);
+				result.comics.scheduled++;
+			} else if (comic.status === "draft") {
+				result.comics.drafts++;
+			} else {
+				await site.publishContent(kit.collection, id, comic.date);
+				result.comics.published++;
+			}
+			state.comics[comic.sourceId] = { id, slug: comic.slug, done: true };
+			file.save();
+		} catch (error) {
+			result.failed.push({ title: comic.title, error: explain(error) });
+		}
+	}
+
+	const imported = plan.comics.filter((comic) => state.comics[comic.sourceId]?.done);
 
 	// Redirects: old paths through EmDash's redirects; old query-string
 	// addresses into a map for the site's middleware.
