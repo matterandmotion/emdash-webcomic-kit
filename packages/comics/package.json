@@ -1,6 +1,6 @@
 {
 	"name": "@matterandmotion/emdash-comics",
-	"version": "0.0.0",
+	"version": "0.1.0",
 	"description": "Comic tools for EmDash CMS: reader components (paged, vertical, right-to-left), navigation, archives, cast, content warnings, Portable Text comic blocks and searchable transcripts.",
 	"license": "MIT",
 	"type": "module",
