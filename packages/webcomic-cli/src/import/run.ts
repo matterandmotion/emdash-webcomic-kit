@@ -45,6 +45,8 @@ export interface RunResult {
 	redirects: number;
 	/** Old query-string addresses → new paths, for the template's middleware. */
 	redirectMap: Record<string, string>;
+	/** Each imported comic's address on its old host (such as Tapas) → its new path. */
+	addresses: Record<string, string>;
 	warnings: string[];
 }
 
@@ -83,6 +85,7 @@ export async function runImport(plan: ImportPlan, ctx: RunContext): Promise<RunR
 		comments: { imported: 0 },
 		redirects: 0,
 		redirectMap: {},
+		addresses: {},
 		warnings: [],
 	};
 	const warn = (message: string) => {
@@ -386,6 +389,7 @@ export async function runImport(plan: ImportPlan, ctx: RunContext): Promise<RunR
 	// addresses into a map for the site's middleware.
 	for (const comic of imported) {
 		const destination = `/${comic.series}/${comic.slug}`;
+		if (comic.sourceUrl) result.addresses[comic.sourceUrl] = destination;
 		for (const query of comic.legacyQueries) result.redirectMap[`?${query}`] = destination;
 		const source = comic.legacyUrl;
 		if (!source || state.redirects[source]) continue;

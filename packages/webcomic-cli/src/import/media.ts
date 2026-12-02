@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { extname, join, normalize, sep } from "node:path";
+import { basename, extname, join, normalize, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { MediaItem } from "../site.js";
 
 /**
@@ -95,6 +96,16 @@ export class MediaFetcher {
 	async get(address: string): Promise<SourceFile> {
 		const url = this.resolve(address);
 		const filename = filenameFrom(url);
+		if (url.protocol === "file:") {
+			// Images an importer has already downloaded, such as a Tapas series.
+			const path = fileURLToPath(url);
+			const name = basename(path);
+			return {
+				bytes: new Uint8Array(await readFile(path)),
+				filename: name,
+				mimeType: mimeTypeFor(name),
+			};
+		}
 		const local = this.localPath(url);
 		if (local) {
 			return {

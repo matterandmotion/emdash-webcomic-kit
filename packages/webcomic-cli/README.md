@@ -109,6 +109,33 @@ Comments are written to the site's database directly, as EmDash's own WordPress 
 
 **Running it again is safe.** Progress is saved after every step in `.emdash-webcomic/imports/` in your site's folder (keep it out of git). If an import stops, or some images couldn't be fetched, run the same command again: it carries on where it stopped and creates nothing twice. Comics whose slug the site already has are skipped and listed.
 
+## `import tapas`
+
+```sh
+npx emdash-webcomic import tapas https://tapas.io/series/<name> --dry-run
+npx emdash-webcomic import tapas https://tapas.io/series/<name> --confirm-rights
+```
+
+Tapas closes on 31 March 2027 and has no export, so this reads the series the way a reader's browser does. Use it for your own series, or one whose creator has given you permission: `--confirm-rights` says you have. `--dry-run` only reads the series page and its episode list.
+
+It works in two steps:
+
+1. **Download.** The series goes into `.emdash-webcomic/imports/tapas-<id>/` in your site's folder: a `series.json`, one JSON file per episode, and the images in `media/`. Requests are spaced a second apart. When Tapas asks for a pause, the download waits and tries again; if Tapas keeps refusing, it stops and the next run carries on. The folder is a copy of your series you can keep after Tapas closes.
+2. **Import.** The downloaded series goes into the site the same way a WordPress import does, and running it again is just as safe.
+
+| From Tapas | Into the kit |
+|---|---|
+| The series | A series, with its description and cover (`--series` and `--series-title` to choose its address and title) |
+| Free episodes | Comics with Tapas's episode numbers and publish dates. A locked episode leaves a gap you can fill later with your own files |
+| Panels | Pages, in order. Tall ones are split as in a WordPress import. Tapas has no alt text, so add it, or transcripts, afterwards |
+| Episode thumbnails | Comic thumbnails |
+| The creator's note | Creator notes |
+| Tags | Comic tags |
+| Comments and replies | Comments, approved, with the reader's Tapas name. Tapas shows comment dates by day, so they're set to noon UTC |
+| Episode addresses | A list of each old Tapas address and its new path, for posts telling readers where you've moved |
+
+What stays behind: paid, Wait Until Free and early-access episodes, mature episodes (Tapas only shows them to signed-in readers) and episodes that aren't out yet. The summary counts them. Comments need database access, as in a WordPress import.
+
 ## Options
 
 | Option | |
@@ -119,10 +146,11 @@ Comments are written to the site's database directly, as EmDash's own WordPress 
 | `-d, --database <file>` | SQLite file, for the navigation index |
 | `--d1 <name>` | D1 database, for the navigation index |
 | `--local` | Use wrangler's local D1 copy |
-| `--series <slug>`, `--series-title <title>` | `import`: the series for comics the export doesn't put in one |
+| `--series <slug>`, `--series-title <title>` | `import`: the series for comics the export doesn't put in one, or for the Tapas series |
 | `--source <name>` | `import`: `comic-easel`, `toocheke` or `manga-press`, when detection gets it wrong |
 | `--uploads <folder>` | `import`: a copy of the old site's `wp-content/uploads` |
 | `--no-comments` | `import`: leave comments out |
+| `--confirm-rights` | `import tapas`: you created the series or have its creator's permission |
 | `--dry-run` | `migrate`, `import`: show what would happen, change nothing |
 | `-y, --yes` | `migrate`, `import`: don't ask |
 | `--json` | `doctor`, `migrate`: print the result as JSON |

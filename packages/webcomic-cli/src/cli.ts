@@ -4,7 +4,7 @@ import { parseArgs } from "node:util";
 import { connect, DEFAULT_URL, resolveConnection } from "./connection.js";
 import { chooseDatabase } from "./database.js";
 import { runDoctor } from "./doctor.js";
-import { importWordPress } from "./import/command.js";
+import { importTapas, importWordPress } from "./import/command.js";
 import { applyMigrate, planMigrate } from "./migrate.js";
 import { formatChecks, formatPlan, paint, type Style } from "./output.js";
 import { describeChange } from "./plan.js";
@@ -30,6 +30,11 @@ Usage
                                       (Comic Easel, ComicPost, Toocheke or
                                       Manga+Press), with their images, chapters,
                                       characters and comments
+  emdash-webcomic import tapas <series address> --confirm-rights [options]
+                                      Bring a Tapas series over (Tapas closes on
+                                      31 March 2027): its free episodes, their
+                                      images, notes, tags and comments. Downloads
+                                      the series into your site's folder first.
 
 Site
   -u, --url <url>        The site (default: EMDASH_URL, else ${DEFAULT_URL})
@@ -46,13 +51,16 @@ Database (for the navigation index and imported comments)
       --local            Use wrangler's local copy of the D1 database
 
 Import
-      --series <slug>    Series for comics the export doesn't put in one
-                         (default: from the export's site title)
+      --series <slug>    Series for comics the export doesn't put in one,
+                         or for the Tapas series (default: from the export's
+                         site title, or the Tapas series' title)
       --series-title <t> That series' title
       --source <name>    comic-easel, toocheke or manga-press (default: detected)
       --uploads <dir>    A copy of the old site's wp-content/uploads, read
                          instead of downloading each image
       --no-comments      Leave comments out
+      --confirm-rights   tapas: confirm you created the series or have its
+                         creator's permission to copy it
 
 Other
       --dry-run          migrate, import: show what would happen, change nothing
@@ -73,6 +81,8 @@ export interface Io {
 	cwd: string;
 	env: NodeJS.ProcessEnv;
 	fetch?: typeof fetch;
+	/** Waits between requests to Tapas; replaced in tests. */
+	sleep?: (ms: number) => Promise<void>;
 }
 
 function version(): string {
@@ -107,8 +117,10 @@ export async function main(argv: readonly string[], io: Io): Promise<number> {
 		return 1;
 	}
 	if (command === "import") {
-		if (positionals[1] !== "wordpress" || !positionals[2]) {
-			io.stderr("Usage: emdash-webcomic import wordpress <export.xml> [options]\n");
+		if ((positionals[1] !== "wordpress" && positionals[1] !== "tapas") || !positionals[2]) {
+			io.stderr(
+				"Usage: emdash-webcomic import wordpress <export.xml> [options]\n       emdash-webcomic import tapas <series address> --confirm-rights [options]\n",
+			);
 			return 1;
 		}
 		if (positionals.length > 3) {
@@ -149,6 +161,30 @@ export async function main(argv: readonly string[], io: Io): Promise<number> {
 		io.env,
 	);
 
+	if (command === "import" && positionals[1] === "tapas") {
+		return importTapas({
+			address: positionals[2] ?? "",
+			workDir: root ?? io.cwd,
+			routes,
+			site,
+			database,
+			options: {
+				series: values.series,
+				seriesTitle: values["series-title"],
+				comments: values.comments !== false,
+				confirmRights: values["confirm-rights"] === true,
+				dryRun: values["dry-run"] === true,
+				yes: values.yes === true,
+			},
+			style,
+			interactive: io.interactive,
+			stdout: io.stdout,
+			stderr: io.stderr,
+			prompt: io.prompt,
+			...(io.fetch ? { fetch: io.fetch } : {}),
+			...(io.sleep ? { sleep: io.sleep } : {}),
+		});
+	}
 	if (command === "import") {
 		return importWordPress({
 			file: resolve(io.cwd, positionals[2] ?? ""),
@@ -257,6 +293,7 @@ function parse(argv: readonly string[]) {
 			source: { type: "string" },
 			uploads: { type: "string" },
 			comments: { type: "boolean" },
+			"confirm-rights": { type: "boolean" },
 			yes: { type: "boolean", short: "y" },
 			json: { type: "boolean" },
 			help: { type: "boolean", short: "h" },

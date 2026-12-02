@@ -13,7 +13,7 @@ When a workaround is added or retired, update this page in the same commit.
 
 ## 1. Comments written straight to the database (`emdash-webcomic import`)
 
-**What we do.** The importers insert rows into `_emdash_comments`, through the SQLite file or `wrangler d1 execute --file`. EmDash's own WordPress-plugin import does the same from inside the site (`importCommentsFromPlugin`). There's no supported alternative:
+**What we do.** The importers (`import wordpress` and `import tapas`) insert rows into `_emdash_comments`, through the SQLite file or `wrangler d1 execute --file`. EmDash's own WordPress-plugin import does the same from inside the site (`importCommentsFromPlugin`). There's no supported alternative:
 - the public comment endpoint posts as a new visitor, with today's date;
 - the admin comments API and the plugin API (`ctx.comments`) can't create comments;
 - site transfer only imports into an empty site.
@@ -42,7 +42,13 @@ The code is in `packages/webcomic-cli/src/import/comments.ts`.
   - switch the CLI to it and delete the direct writes;
   - remove the database requirement for comments from the CLI README;
   - drop the smoke test's comment check.
-- **Is there a supported way to clear caches?** Direct writes don't clear EmDash's object cache (the `comments` namespace) or its route cache. A comment added to a comic that's already published, for example by a re-run after a failed comment write, shows once the cached copy expires. With an object cache, that's an hour by default. If EmDash adds a cache-clear command or route (see discussion #4428), call it after writing comments.
+- **Is there a supported way to clear caches?** Direct writes don't clear EmDash's object cache (the `comments` namespace) or its route cache. Tested on 2 December 2026 (EmDash 1.6.0, `memoryCache()` on Node and `kvCache()` in local workerd with D1):
+  - a page rendering `<Comments>` (which uses `getComments()`) kept serving its cached list after a direct write;
+  - the public REST list isn't cached, and showed the row at once;
+  - any comment posted or moderated through EmDash cleared the cache;
+  - otherwise the row showed when the cached copy expired (an hour by default).
+
+  So a comment added to a comic that's already published, for example by a re-run after a failed comment write, can be late. If EmDash adds a cache-clear command or route (discussion #4428), call it after writing comments. The smoke test reads the REST list, so it can't catch a change in caching; re-run the cache test (`memoryCache()` plus a page with `<Comments>`) if comment caching changes.
 - **Has the public comment API changed?** The smoke test reads `data.items` from the public list for a published comic. Since 1.7.0 the list answers 404 for drafts, scheduled entries and trashed entries.
 
 ## 2. The composite navigation index (`emdash-webcomic migrate`, `emdash-series`)

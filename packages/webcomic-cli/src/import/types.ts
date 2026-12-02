@@ -71,6 +71,8 @@ export interface PlannedComic {
 	legacyUrl?: string;
 	/** Old query-string addresses, such as `p=123`, for the redirect map. */
 	legacyQueries: string[];
+	/** The comic's address on a site the creator doesn't control, such as Tapas: listed with its new address after the import. */
+	sourceUrl?: string;
 	comments: PlannedComment[];
 }
 

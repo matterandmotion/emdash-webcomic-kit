@@ -9,11 +9,20 @@ import { explain } from "../state.js";
 import { MediaFetcher } from "./media.js";
 import { runImport } from "./run.js";
 import { StateFile } from "./state.js";
+import { parseSeriesAddress, planTapas, unavailableReason } from "./tapas.js";
+import {
+	downloadTapasSeries,
+	folderSize,
+	readTapasSeries,
+	TapasClient,
+	type TapasSeriesListing,
+} from "./tapas-download.js";
+import { slugify } from "./text.js";
 import type { ImportPlan } from "./types.js";
 import { planWordPress, WORDPRESS_SOURCES, type WordPressSourceId } from "./wordpress.js";
 import { readWxrFile } from "./wxr.js";
 
-/** `emdash-webcomic import wordpress <file>`. */
+/** `emdash-webcomic import wordpress <file>` and `import tapas <series>`. */
 
 export interface ImportCommandInput {
 	file: string;
@@ -145,13 +154,32 @@ export async function importWordPress(input: ImportCommandInput): Promise<number
 		baseUrl,
 		...(input.fetch ? { fetch: input.fetch } : {}),
 	});
+	return runAndReport(plan, { input, key, dir, state, fetcher, comments: options.comments });
+}
+
+interface ReportContext {
+	input: Pick<ImportCommandInput, "site" | "database" | "style" | "stdout" | "stderr">;
+	key: string;
+	/** The imports folder, for the address maps. */
+	dir: string;
+	state: StateFile;
+	fetcher: MediaFetcher;
+	comments: boolean;
+	/** Extra lines for the end of the summary. */
+	notes?: string[];
+}
+
+/** Runs a plan and prints what happened. The exit code: 1 when a comic failed. */
+async function runAndReport(plan: ImportPlan, context: ReportContext): Promise<number> {
+	const { input, key, dir } = context;
+	const style = input.style;
 	let result: Awaited<ReturnType<typeof runImport>>;
 	try {
 		result = await runImport(plan, {
 			site: input.site,
-			fetcher,
-			database: options.comments ? input.database : { reason: "--no-comments" },
-			state,
+			fetcher: context.fetcher,
+			database: context.comments ? input.database : { reason: "--no-comments" },
+			state: context.state,
 			importKey: key,
 			kit: DEFAULT_KIT,
 			redirectGroup: `${plan.sourceName} import`,
@@ -168,21 +196,29 @@ export async function importWordPress(input: ImportCommandInput): Promise<number
 	const { published, scheduled, drafts } = result.comics;
 	lines.push(`  ${published} published, ${scheduled} scheduled, ${drafts} drafts`);
 	lines.push(`  ${plural(result.images, "image")} uploaded`);
-	if (options.comments) {
+	if (context.comments) {
 		lines.push(
 			result.comments.skipped
 				? `  ${paint(style, "yellow", "!")} Comments left out: ${result.comments.skipped}`
 				: `  ${plural(result.comments.imported, "comment")}`,
 		);
 	}
-	lines.push(`  ${plural(result.redirects, "redirect")} from old addresses`);
-	const mapEntries = Object.keys(result.redirectMap).length;
-	if (mapEntries > 0) {
-		mkdirSync(dir, { recursive: true });
-		const mapPath = join(dir, `${key}-redirects.json`);
-		writeFileSync(mapPath, `${JSON.stringify(result.redirectMap, null, "\t")}\n`);
-		lines.push(`  Old query-string addresses (?p=…) and where they go: ${mapPath}`);
+	if (plan.comics.some((comic) => comic.legacyUrl || comic.legacyQueries.length > 0)) {
+		lines.push(`  ${plural(result.redirects, "redirect")} from old addresses`);
 	}
+	const writeMap = (name: string, map: Record<string, string>): string | null => {
+		if (Object.keys(map).length === 0) return null;
+		mkdirSync(dir, { recursive: true });
+		const path = join(dir, `${key}-${name}.json`);
+		writeFileSync(path, `${JSON.stringify(map, null, "\t")}\n`);
+		return path;
+	};
+	const redirectMap = writeMap("redirects", result.redirectMap);
+	if (redirectMap) {
+		lines.push(`  Old query-string addresses (?p=…) and where they go: ${redirectMap}`);
+	}
+	const addresses = writeMap("addresses", result.addresses);
+	if (addresses) lines.push(`  Old ${plan.sourceName} addresses and their new paths: ${addresses}`);
 	if (result.existing.length > 0) {
 		lines.push(
 			`  ${paint(style, "yellow", "!")} ${plural(result.existing.length, "comic")} skipped because the site already has that slug: ${result.existing.slice(0, 5).join(", ")}${result.existing.length > 5 ? ", …" : ""}`,
@@ -192,6 +228,7 @@ export async function importWordPress(input: ImportCommandInput): Promise<number
 	for (const failure of result.failed) {
 		lines.push(`  ${paint(style, "red", "✗")} ${failure.title}: ${failure.error}`);
 	}
+	for (const note of context.notes ?? []) lines.push(`  ${note}`);
 	if (result.failed.length > 0) {
 		lines.push(
 			"",
@@ -200,4 +237,196 @@ export async function importWordPress(input: ImportCommandInput): Promise<number
 	}
 	input.stdout(`${lines.join("\n")}\n`);
 	return result.failed.length > 0 ? 1 : 0;
+}
+
+/** `emdash-webcomic import tapas <series address>`. */
+
+export interface TapasCommandInput extends Omit<ImportCommandInput, "file" | "options"> {
+	address: string;
+	options: {
+		series?: string | undefined;
+		seriesTitle?: string | undefined;
+		comments: boolean;
+		confirmRights: boolean;
+		dryRun: boolean;
+		yes: boolean;
+	};
+	/** For tests: waits between requests to Tapas. */
+	sleep?: (ms: number) => Promise<void>;
+	/** For tests: the gap between requests to Tapas, in ms. */
+	delay?: number;
+}
+
+function formatSize(bytes: number): string {
+	if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+	if (bytes >= 1024 ** 2) return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+	return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+export function formatTapasListing(
+	listing: TapasSeriesListing,
+	seriesSlug: string,
+	comments: boolean,
+	style: Style,
+): string {
+	const available = listing.episodes.filter((episode) => !unavailableReason(episode));
+	const skipped = new Map<string, number>();
+	for (const episode of listing.episodes) {
+		const reason = unavailableReason(episode);
+		if (reason) skipped.set(reason, (skipped.get(reason) ?? 0) + 1);
+	}
+	const sorted = available.toSorted((a, b) => a.scene - b.scene);
+	const first = sorted[0];
+	const last = sorted.at(-1);
+	const lines = [
+		`${paint(style, "bold", "From:")} Tapas`,
+		`${paint(style, "bold", "Series:")} ${listing.series.title} (/${seriesSlug}), ${plural(available.length, "episode")} to bring over`,
+	];
+	if (comments) {
+		const count = available.reduce((sum, episode) => sum + episode.commentCount, 0);
+		lines.push(`${paint(style, "bold", "Comments:")} about ${count}, by Tapas's count`);
+	}
+	if (first && last) {
+		lines.push(
+			`${paint(style, "bold", "First and last:")} ${first.title} (${first.publishDate.slice(0, 10)}) … ${last.title} (${last.publishDate.slice(0, 10)})`,
+		);
+	}
+	for (const [reason, count] of skipped) {
+		lines.push(
+			`${paint(style, "yellow", "!")} ${plural(count, "episode")} left behind: ${reason}.`,
+		);
+	}
+	return lines.join("\n");
+}
+
+export async function importTapas(input: TapasCommandInput): Promise<number> {
+	const { options, style } = input;
+	const name = parseSeriesAddress(input.address);
+	if (!name) {
+		input.stderr(
+			`${input.address} isn't a Tapas series address. It looks like https://tapas.io/series/<name>.\n`,
+		);
+		return 1;
+	}
+	if (options.series && !/^[a-z0-9][a-z0-9-]*$/.test(options.series)) {
+		input.stderr("--series must be a slug: lowercase letters, numbers and hyphens.\n");
+		return 1;
+	}
+
+	const client = new TapasClient({
+		...(input.fetch ? { fetch: input.fetch } : {}),
+		...(input.sleep ? { sleep: input.sleep } : {}),
+		...(input.delay !== undefined ? { delay: input.delay } : {}),
+		log: (message) => input.stdout(`${message}\n`),
+	});
+	let listing: TapasSeriesListing;
+	try {
+		listing = await readTapasSeries(client, name);
+	} catch (error) {
+		input.stderr(`${explain(error)}\n`);
+		return 1;
+	}
+	const seriesSlug =
+		options.series || slugify(listing.series.title) || slugify(listing.series.name);
+	input.stdout(`${formatTapasListing(listing, seriesSlug, options.comments, style)}\n`);
+
+	if (input.routes.includes(seriesSlug)) {
+		input.stderr(
+			`\nThe series address /${seriesSlug} is one of the site's own pages. Choose another with --series <slug>.\n`,
+		);
+		return 1;
+	}
+	const dir = join(input.workDir, ".emdash-webcomic", "imports");
+	const downloadDir = join(dir, `tapas-${listing.series.id}`);
+	if (options.dryRun) {
+		input.stdout(
+			`\nThe import downloads the episodes into ${downloadDir} first, then adds them to the site.\n`,
+		);
+		return 0;
+	}
+	if (!listing.episodes.some((episode) => !unavailableReason(episode))) return 0;
+
+	if (!options.confirmRights) {
+		if (!input.interactive) {
+			input.stderr(
+				"\nImporting copies the series' images and text from Tapas. Pass --confirm-rights to confirm you created it or have its creator's permission.\n",
+			);
+			return 1;
+		}
+		const answer = await input.prompt(
+			`\nDid you create “${listing.series.title}”, or do you have its creator's permission to copy it? [y/N] `,
+		);
+		if (!/^y(es)?$/i.test(answer.trim())) {
+			input.stdout("Nothing imported.\n");
+			return 1;
+		}
+	}
+	if (!options.yes) {
+		if (!input.interactive) {
+			input.stderr("\nPass --yes to import, or --dry-run to only see the summary.\n");
+			return 1;
+		}
+		const answer = await input.prompt(
+			`\nDownload the series and import it into ${input.site.url}? [y/N] `,
+		);
+		if (!/^y(es)?$/i.test(answer.trim())) {
+			input.stdout("Nothing imported.\n");
+			return 1;
+		}
+	}
+
+	input.stdout(`\nDownloading into ${downloadDir}…\n`);
+	let download: Awaited<ReturnType<typeof downloadTapasSeries>>;
+	try {
+		download = await downloadTapasSeries({
+			client,
+			dir: downloadDir,
+			listing,
+			comments: options.comments,
+			log: (message) => input.stdout(`${message}\n`),
+		});
+	} catch (error) {
+		input.stderr(
+			`\n${explain(error)}\nWhat's downloaded is kept; run the same command again to carry on.\n`,
+		);
+		return 1;
+	}
+
+	const plan = planTapas(download.archive, {
+		series: seriesSlug,
+		seriesTitle: options.seriesTitle,
+		skipComments: !options.comments,
+	});
+	input.stdout(`\n${formatImportPlan(plan, style)}\n`);
+	if (plan.comics.length === 0) {
+		for (const failure of download.failed) {
+			input.stdout(`  ${paint(style, "red", "✗")} ${failure.title}: ${failure.error}\n`);
+		}
+		return download.failed.length > 0 ? 1 : 0;
+	}
+
+	const key = `tapas-${listing.series.id}-${createHash("sha1").update(input.site.url).digest("hex").slice(0, 12)}`;
+	const { file: state, resumed } = StateFile.open(join(dir, `${key}.json`), input.site.url);
+	if (resumed) input.stdout(`\nCarrying on from the last run (${state.path}).\n`);
+	input.stdout("\n");
+
+	const notes = [
+		`The downloaded series (${formatSize(folderSize(downloadDir))}) is in ${downloadDir}. Keep it as a copy, or delete it.`,
+	];
+	for (const failure of download.failed) {
+		notes.push(`${paint(style, "red", "✗")} ${failure.title} (download): ${failure.error}`);
+	}
+	if (download.failed.length > 0) {
+		notes.push(`Run the same command again to retry the episodes that didn't download.`);
+	}
+	const code = await runAndReport(plan, {
+		input,
+		key,
+		dir,
+		state,
+		fetcher: new MediaFetcher(),
+		comments: options.comments,
+		notes,
+	});
+	return download.failed.length > 0 ? 1 : code;
 }

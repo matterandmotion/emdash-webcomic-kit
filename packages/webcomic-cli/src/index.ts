@@ -21,6 +21,24 @@ export {
 export { MediaFetcher } from "./import/media.js";
 export { type RunResult, runImport } from "./import/run.js";
 export { StateFile } from "./import/state.js";
+export {
+	parseComments,
+	parseEpisodeList,
+	parseEpisodePage,
+	parseSeriesAddress,
+	parseSeriesPage,
+	planTapas,
+	type TapasArchive,
+	type TapasEpisodeRecord,
+	type TapasEpisodeSummary,
+} from "./import/tapas.js";
+export {
+	downloadTapasSeries,
+	loadTapasArchive,
+	readTapasSeries,
+	TapasClient,
+	TapasRefusedError,
+} from "./import/tapas-download.js";
 export type {
 	ImageSource,
 	ImportPlan,

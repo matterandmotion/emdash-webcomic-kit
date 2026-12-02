@@ -112,7 +112,7 @@ flowchart TB
 
 ### 3.2 `emdash-webcomic-cli` (Node CLI)
 
-**Status (phase 1, steps 1 and 2 of 3, built):** `doctor`, `migrate` and `import wordpress`. `doctor` and `migrate` read the requirements from the packages' profiles (`emdash-comics/profile` and `emdash-series/profile`, merged with the toolkit), so a package update brings its own migration. The template's seed passes them with no changes (a unit test checks this). Checked against a local dev site: `migrate` restored a deleted field, a taxonomy's link to comics and a field's search flag, and created the navigation index; a second run found nothing to do. The D1 path was checked with wrangler's local mode. `import wordpress` was checked the same way with a Comic Easel and a Toocheke export: the comics rendered, a 9000 px strip became three 3000 px pages, comments came through EmDash's comment API threaded and moderated, an old date-based permalink redirected, and a second run created nothing. Next: the Tapas importer. See the [package README](../packages/webcomic-cli/README.md).
+**Status (phase 1, steps 1 to 3 of 3, built):** `doctor`, `migrate`, `import wordpress` and `import tapas`. `doctor` and `migrate` read the requirements from the packages' profiles (`emdash-comics/profile` and `emdash-series/profile`, merged with the toolkit), so a package update brings its own migration. The template's seed passes them with no changes (a unit test checks this). Checked against a local dev site: `migrate` restored a deleted field, a taxonomy's link to comics and a field's search flag, and created the navigation index; a second run found nothing to do. The D1 path was checked with wrangler's local mode. `import wordpress` was checked the same way with a Comic Easel and a Toocheke export: the comics rendered, a 9000 px strip became three 3000 px pages, comments came through EmDash's comment API threaded and moderated, an old date-based permalink redirected, and a second run created nothing. `import tapas` was checked against public Tapas pages (December 2026), and end to end against a local site with a made-up series standing in for Tapas. See the [package README](../packages/webcomic-cli/README.md).
 
 **Signing in.** The same order as the `emdash` CLI: `--token` or `EMDASH_TOKEN` (an API token with the admin scope), then a still-valid `emdash login` (read only), then the dev bypass on a local `astro dev` server.
 
@@ -151,6 +151,16 @@ The `readerGuard()` check arrives with `emdash-readers` in phase 2.
 - **Comments.** EmDash has no REST route for importing comments; its own WordPress importer inserts rows into `_emdash_comments` from inside the site. The CLI writes the same rows, through SQLite or `wrangler d1 execute --file`. It checks the table's columns first, threads replies onto their conversation's root as core does, and gives each comment a ULID derived from the import and the comment, so re-runs insert nothing twice. Without database access, comments are left out with a note. Comments go in while their comics are still drafts, and the comics are published afterwards. Direct writes don't clear EmDash's object or route caches, so writing first means no cached page or comment list can predate them. The template's smoke test writes a comment this way and reads it back through EmDash's comment API, so an EmDash update that changes the table fails CI before it reaches anyone. If EmDash adds an API for importing comments, the CLI should switch to it. [EmDash upgrades](emdash-upgrades.md) lists what to check on each update.
 - **Redirects.** Old paths become 301s through the redirects API, except `/comic/<slug>`, which the template already redirects. Query-string addresses (`?p=`, `?comic=`) go into a JSON map for the template's middleware.
 - **Resuming.** Progress is saved after every step in `.emdash-webcomic/imports/<source+site hash>.json`. A failed comic is reported and retried on the next run. Slugs the site already has, live or trashed, are skipped.
+
+**How `import tapas` works (built).** Tapas closes on 31 March 2027 and has no export, so the importer reads what its web app reads (worked out from public series in December 2026; Toocheke's GPL importer was a cross-check):
+- **The series page** (`/series/<name>`) has the series' ID, title, description and cover, and renders episode 1.
+- **The episode list** comes from `/series/<id>/episodes?sort=OLDEST`, as JSON: number (`scene`), title, exact publish date, thumbnail, whether it's free, mature or scheduled, and comment count.
+- **Episode pages** have the panels (signed CDN links that expire after an hour), the creator's note and the tags.
+- **Comments and replies** come from `/comment/<episode>` and `/comment/<episode>/<id>/replies`: HTML in JSON, dated by day.
+- **Rules.** It only asks for pages `robots.txt` allows (`/series/`, `/episode/`, not `/rss/`), spaces requests a second apart, waits out 429/503/403 with `Retry-After` (45 s otherwise), and gives up after five pauses for one request.
+- **Two steps.** Step one downloads the series into `.emdash-webcomic/imports/tapas-<id>/`, fetching each episode's panels as soon as its page loads. Step two plans the import from that folder and runs it through the same runner as `import wordpress`. The download resumes per episode and doubles as the creator's own copy.
+- **Rights.** `--confirm-rights` is required (or a yes to the same question), as in Toocheke.
+- **What stays behind:** paid, Wait Until Free, early-access, mature and future episodes, with the count in the summary. Episodes keep Tapas's numbers, so gaps can be filled later.
 
 **Why it's a CLI (D13).** Parsing exports and downloading thousands of images doesn't fit in 50 ms isolates. The CLI uses `sharp` for slicing and writes through the REST API with an API token.
 
@@ -275,19 +285,18 @@ The template follows the shared model ([emdash-plugins §7.1](https://github.com
 ### 5.3 Migrating a comic
 
 ```
-npx @matterandmotion/emdash-webcomic-cli import tapas \
-  --series https://tapas.io/series/<name> --site https://mycomic.example \
-  --token $EMDASH_API_TOKEN --confirm-rights
+npx @matterandmotion/emdash-webcomic-cli import tapas https://tapas.io/series/<name> \
+  --url https://mycomic.example --token $EMDASH_TOKEN --confirm-rights
 ```
 
 The import runs these steps, saving progress after each one so it can resume:
-1. Crawl the episodes.
-2. Download the images.
-3. Slice anything taller than 4000 px.
-4. Upload the media.
-5. Create entries in order, with explicit numbers, giving each page the fingerprint of its original file (`sourceHash`, as `emdash-comics` does), so a later bulk upload recognises the images. `emdash-series` bumps its counter to match.
-6. Import comments where the source has them.
-7. Write the redirect map, used by core redirects and by the template's middleware for query-string URLs.
+1. Download the series: the episode list, then each episode's panels, thumbnail, note, tags and comments, into the site's folder (Tapas only; a WordPress import reads its export instead).
+2. Fetch or read each image, and slice anything taller than 4000 px.
+3. Upload the media.
+4. Create entries as drafts, in order, with explicit numbers, giving each page the fingerprint of its original file (`sourceHash`, as `emdash-comics` does), so a later bulk upload recognises the images. `emdash-series` bumps its counter to match.
+5. Write comments where the source has them, before anything is published (see [EmDash upgrades](emdash-upgrades.md) for why).
+6. Publish, backdated, or schedule.
+7. Add redirects for old paths on the creator's own domain, and write the address maps: query-string URLs for the template's middleware, and old Tapas addresses with their new paths.
 
 `notify` skips old entries, so an import never sends a mass email. Staging mode keeps a half-imported site out of search engines.
 
