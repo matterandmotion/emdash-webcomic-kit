@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from "node:fs";
 import { comicProfile, comicTaxonomies } from "@matterandmotion/emdash-comics/profile";
 import { describe, expect, it } from "vitest";
 import { describeChange, planSchema, planSettings, planTaxonomies } from "../src/plan.js";
@@ -8,7 +9,7 @@ import {
 	settingRules,
 } from "../src/requirements.js";
 import type { PluginSettings } from "../src/site.js";
-import { readSeed, SERIES_SETTINGS_SCHEMA } from "./fake-site.js";
+import { readSeed, SEED_PATH, SERIES_SETTINGS_SCHEMA } from "./fake-site.js";
 
 describe("the kit's requirements", () => {
 	it("merge the comic and serial profiles, keeping the comic editor widgets", () => {
@@ -42,6 +43,33 @@ describe("the kit's requirements", () => {
 		expect(conflicts).toEqual([]);
 		expect(changes.map(describeChange)).toEqual([]);
 		expect(planTaxonomies(desiredTaxonomies(), seed.taxonomies)).toEqual([]);
+	});
+
+	it("serve the seed's images from this repository, so the demo loads on Cloudflare too", () => {
+		// Workers can't read files from disk, so the seed downloads its images.
+		// They're pinned to the commit that last changed seed/media; after
+		// regenerating the demo comic, commit the images and update the commit.
+		const media: Array<{ url?: string; file?: string }> = [];
+		const walk = (value: unknown): void => {
+			if (Array.isArray(value)) value.forEach(walk);
+			else if (typeof value === "object" && value !== null) {
+				const record = value as Record<string, unknown>;
+				if (record.$media) media.push(record.$media as { url?: string });
+				else Object.values(record).forEach(walk);
+			}
+		};
+		walk(JSON.parse(readFileSync(SEED_PATH, "utf8")));
+		expect(media).toHaveLength(12);
+		expect(media.filter((item) => item.file !== undefined)).toEqual([]);
+		const urls = media.map((item) => item.url ?? "");
+		const prefix =
+			/^https:\/\/raw\.githubusercontent\.com\/matterandmotion\/emdash-webcomic-kit\/[0-9a-f]{40}\/templates\/webcomic\/seed\/media\/([A-Za-z0-9._-]+)$/;
+		for (const url of urls) {
+			const file = prefix.exec(url)?.[1];
+			expect(file, url).toBeDefined();
+			expect(existsSync(new URL(`media/${file}`, SEED_PATH)), url).toBe(true);
+		}
+		expect(new Set(urls.map((url) => url.split("/")[6])).size).toBe(1);
 	});
 
 	it("name the navigation index the way the series package does", () => {

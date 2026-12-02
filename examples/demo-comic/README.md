@@ -7,3 +7,5 @@ The Lighthouse #5 is a vertical (webtoon-style) episode split into two segments,
 ```
 node examples/demo-comic/generate.mjs   # writes templates/webcomic/seed/media/*.png
 ```
+
+The seed doesn't read these files from disk, because a site on Cloudflare Workers can't. It downloads them from this repository on GitHub, pinned to the commit that last changed them (`raw.githubusercontent.com/matterandmotion/emdash-webcomic-kit/<commit>/templates/webcomic/seed/media/…`). After regenerating, commit and push the images, then put that commit in every image URL in `templates/webcomic/seed/seed.json`. A CLI test checks that each URL names a file that's in the folder.

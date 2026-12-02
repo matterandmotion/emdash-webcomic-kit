@@ -725,7 +725,7 @@
 					],
 					"cover": {
 						"$media": {
-							"file": "media/the-lighthouse-001-1.png",
+							"url": "https://raw.githubusercontent.com/matterandmotion/emdash-webcomic-kit/4c91d0c6ce5b78a36aa7e39ab849c58c95bb6c71/templates/webcomic/seed/media/the-lighthouse-001-1.png",
 							"alt": "The Lighthouse cover",
 							"filename": "the-lighthouse-001-1.png"
 						}
@@ -766,7 +766,7 @@
 					],
 					"cover": {
 						"$media": {
-							"file": "media/night-shift-001-1.png",
+							"url": "https://raw.githubusercontent.com/matterandmotion/emdash-webcomic-kit/4c91d0c6ce5b78a36aa7e39ab849c58c95bb6c71/templates/webcomic/seed/media/night-shift-001-1.png",
 							"alt": "Night Shift cover",
 							"filename": "night-shift-001-1.png"
 						}
@@ -829,7 +829,7 @@
 						{
 							"image": {
 								"$media": {
-									"file": "media/the-lighthouse-001-1.png",
+									"url": "https://raw.githubusercontent.com/matterandmotion/emdash-webcomic-kit/4c91d0c6ce5b78a36aa7e39ab849c58c95bb6c71/templates/webcomic/seed/media/the-lighthouse-001-1.png",
 									"alt": "The Lighthouse #1, page 1: three panels. A light on the hill. Nobody has lived there for years. Until tonight.",
 									"filename": "the-lighthouse-001-1.png"
 								}
@@ -873,7 +873,7 @@
 						{
 							"image": {
 								"$media": {
-									"file": "media/the-lighthouse-002-1.png",
+									"url": "https://raw.githubusercontent.com/matterandmotion/emdash-webcomic-kit/4c91d0c6ce5b78a36aa7e39ab849c58c95bb6c71/templates/webcomic/seed/media/the-lighthouse-002-1.png",
 									"alt": "The Lighthouse #2, page 1: three panels. A knock at the door. \"Who's there?\" Silence.",
 									"filename": "the-lighthouse-002-1.png"
 								}
@@ -885,7 +885,7 @@
 						{
 							"image": {
 								"$media": {
-									"file": "media/the-lighthouse-002-2.png",
+									"url": "https://raw.githubusercontent.com/matterandmotion/emdash-webcomic-kit/4c91d0c6ce5b78a36aa7e39ab849c58c95bb6c71/templates/webcomic/seed/media/the-lighthouse-002-2.png",
 									"alt": "The Lighthouse #2, page 2: three panels. The door opens on its own. Footprints in the dust. Fresh ones.",
 									"filename": "the-lighthouse-002-2.png"
 								}
@@ -929,7 +929,7 @@
 						{
 							"image": {
 								"$media": {
-									"file": "media/the-lighthouse-003-1.png",
+									"url": "https://raw.githubusercontent.com/matterandmotion/emdash-webcomic-kit/4c91d0c6ce5b78a36aa7e39ab849c58c95bb6c71/templates/webcomic/seed/media/the-lighthouse-003-1.png",
 									"alt": "The Lighthouse #3, page 1: three panels. The fog rolls in. The lamp still turns. Someone is winding it.",
 									"filename": "the-lighthouse-003-1.png"
 								}
@@ -973,7 +973,7 @@
 						{
 							"image": {
 								"$media": {
-									"file": "media/the-lighthouse-004-1.png",
+									"url": "https://raw.githubusercontent.com/matterandmotion/emdash-webcomic-kit/4c91d0c6ce5b78a36aa7e39ab849c58c95bb6c71/templates/webcomic/seed/media/the-lighthouse-004-1.png",
 									"alt": "The Lighthouse #4, page 1: three panels. The storm arrives. The first wave hits the rocks. The light goes out.",
 									"filename": "the-lighthouse-004-1.png"
 								}
@@ -1018,7 +1018,7 @@
 						{
 							"image": {
 								"$media": {
-									"file": "media/the-lighthouse-005-1.png",
+									"url": "https://raw.githubusercontent.com/matterandmotion/emdash-webcomic-kit/4c91d0c6ce5b78a36aa7e39ab849c58c95bb6c71/templates/webcomic/seed/media/the-lighthouse-005-1.png",
 									"alt": "The Lighthouse #5, page 1: three panels. Down the spiral stairs. One step at a time. The sound of water.",
 									"filename": "the-lighthouse-005-1.png"
 								}
@@ -1030,7 +1030,7 @@
 						{
 							"image": {
 								"$media": {
-									"file": "media/the-lighthouse-005-2.png",
+									"url": "https://raw.githubusercontent.com/matterandmotion/emdash-webcomic-kit/4c91d0c6ce5b78a36aa7e39ab849c58c95bb6c71/templates/webcomic/seed/media/the-lighthouse-005-2.png",
 									"alt": "The Lighthouse #5, page 2: three panels. The cellar is flooded. Something glints below. To be continued.",
 									"filename": "the-lighthouse-005-2.png"
 								}
@@ -1074,7 +1074,7 @@
 						{
 							"image": {
 								"$media": {
-									"file": "media/night-shift-001-1.png",
+									"url": "https://raw.githubusercontent.com/matterandmotion/emdash-webcomic-kit/4c91d0c6ce5b78a36aa7e39ab849c58c95bb6c71/templates/webcomic/seed/media/night-shift-001-1.png",
 									"alt": "Night Shift #1, page 1: three panels. 11:58 p.m. The night manager waves. \"Same as always?\"",
 									"filename": "night-shift-001-1.png"
 								}
@@ -1118,7 +1118,7 @@
 						{
 							"image": {
 								"$media": {
-									"file": "media/night-shift-002-1.png",
+									"url": "https://raw.githubusercontent.com/matterandmotion/emdash-webcomic-kit/4c91d0c6ce5b78a36aa7e39ab849c58c95bb6c71/templates/webcomic/seed/media/night-shift-002-1.png",
 									"alt": "Night Shift #2, page 1: three panels. 3 a.m. coffee. It tastes like Tuesday. It is Thursday.",
 									"filename": "night-shift-002-1.png"
 								}
@@ -1162,7 +1162,7 @@
 						{
 							"image": {
 								"$media": {
-									"file": "media/night-shift-003-1.gif",
+									"url": "https://raw.githubusercontent.com/matterandmotion/emdash-webcomic-kit/4c91d0c6ce5b78a36aa7e39ab849c58c95bb6c71/templates/webcomic/seed/media/night-shift-003-1.gif",
 									"alt": "Night Shift #3: an animated panel. The diner sign blinks: OPEN, CLOSED, OPEN.",
 									"filename": "night-shift-003-1.gif"
 								}

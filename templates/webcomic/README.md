@@ -67,7 +67,7 @@ With the site running, `pnpm doctor` checks it's set up the way the kit expects,
 - **Node:** `pnpm build` (SQLite and local media).
 - **Cloudflare Workers:** `pnpm build:cloudflare` (D1, R2, Worker Loader). Fill in `database_id` in `wrangler.jsonc` first.
 
-The demo comic's seed images are read from disk, which a Worker can't do, so load the sample content on Node for now. Serving them from public URLs is on the phase 1 list.
+Setup with **Include sample content** downloads the demo comic's images from this repository on GitHub, so the site needs internet access then. On Cloudflare they're stored in R2 like any upload.
 
 ## License
 
