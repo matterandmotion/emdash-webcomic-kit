@@ -1,0 +1,5 @@
+---
+"@matterandmotion/emdash-webcomic-cli": minor
+---
+
+First release: `emdash-webcomic doctor` checks a webcomic site's project, Cloudflare config, plugins, content model, taxonomies, plugin settings, series addresses and navigation index; `emdash-webcomic migrate` adds what the kit's packages need (fields, taxonomies, plugin settings and the composite navigation index, on SQLite or D1), asking first and never deleting anything.

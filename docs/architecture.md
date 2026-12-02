@@ -112,9 +112,24 @@ flowchart TB
 
 ### 3.2 `emdash-webcomic-cli` (Node CLI)
 
-**`doctor`.** Checks the config, plugin IDs, required fields and bindings, and that `readerGuard()` is active.
+**Status (phase 1, step 1 of 3, built):** `doctor` and `migrate`. Both read the requirements from the packages' profiles (`emdash-comics/profile` and `emdash-series/profile`, merged with the toolkit), so a package update brings its own migration. The template's seed passes them with no changes (a unit test checks this). Checked against a local dev site: `migrate` restored a deleted field, a taxonomy's link to comics and a field's search flag, and created the navigation index; a second run found nothing to do. The D1 path was checked with wrangler's local mode. Next: `import` for WXR, then Tapas. See the [package README](../packages/webcomic-cli/README.md).
 
-**`migrate`.** Adds fields that newer package versions need, using the toolkit's migration engine through the schema REST API. It also creates the composite `(series, number, id)` navigation index on `comics` with plain SQL (`wrangler d1 execute` on Cloudflare, SQLite on Node), because EmDash's single-field indexes can't serve navigation queries (P13).
+**Signing in.** The same order as the `emdash` CLI: `--token` or `EMDASH_TOKEN` (an API token with the admin scope), then a still-valid `emdash login` (read only), then the dev bypass on a local `astro dev` server.
+
+**`doctor`.** Read-only checks:
+- the project: EmDash 1.6.0 or later;
+- the Cloudflare config: D1 and R2 bindings, a cron trigger, `EMDASH_SITE_URL`;
+- the kit's plugins on the running site;
+- the content model, taxonomies and plugin settings, which are the changes `migrate` would make;
+- series slugs that clash with the site's own top-level pages;
+- the navigation index.
+
+The `readerGuard()` check arrives with `emdash-readers` in phase 2.
+
+**`migrate`.** Lists the changes and asks before making them (`--dry-run`, `--yes`). It never deletes, renames or retypes; a field of the wrong type is reported for a person to fix. It:
+- adds the collections, fields and taxonomies, and the indexed and searchable flags, that newer package versions need, through the schema and taxonomy REST APIs, using the toolkit's migration engine;
+- fills plugin settings left at their defaults through the plugin settings REST API, and adds the site's top-level paths (from `src/pages` and `public`) to `emdash-series`' reserved slugs;
+- creates the composite `(series, number, id)` navigation index on `comics` with plain SQL (`wrangler d1 execute` on Cloudflare, `node:sqlite` on Node), because EmDash's single-field indexes can't serve navigation queries (P13). When it can't reach the database, it prints the SQL to run by hand.
 
 **`import <source>`.** Every import is resumable, has a dry run, writes a redirect map, and brings WordPress comments across through core's comment import. Supported sources:
 

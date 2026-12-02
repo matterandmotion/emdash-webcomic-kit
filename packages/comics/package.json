@@ -12,11 +12,16 @@
 		"./astro": "./src/astro/index.ts",
 		"./astro/*": "./src/astro/*",
 		"./blocks": "./src/astro/blocks.ts",
-		"./admin": "./src/admin/index.tsx"
+		"./admin": "./src/admin/index.tsx",
+		"./profile": {
+			"types": "./profile/index.d.mts",
+			"default": "./profile/index.mjs"
+		}
 	},
 	"files": [
 		"dist",
 		"src",
+		"profile",
 		"README.md",
 		"LICENSE"
 	],

@@ -95,6 +95,17 @@ EmDash doesn't transform images taller than 4000 px, so store long vertical stri
 
 The comics collection needs a `pages` repeater with `image`, `alt`, `transcript` and `hovertext`, and a text `transcript_text` field. The webcomic template's seed has the full model.
 
+The model is also available as data, for setup tools and templates (plain JavaScript, no build step):
+
+```js
+import { comicProfile, comicTaxonomies } from "@matterandmotion/emdash-comics/profile";
+
+comicProfile(); // comics, series, chapters and cast: collection and field definitions
+comicTaxonomies(); // characters, locations, comic_tags and content_warnings
+```
+
+The definitions match the body of EmDash's schema REST API. Numbering fields come from the serial profile in `@matterandmotion/emdash-series/profile`; merge the two with `mergeDefinitions` from `@matterandmotion/emdash-plugin-toolkit`, this profile first so its editor widgets are kept. [`emdash-webcomic migrate`](../webcomic-cli/README.md) does this for you.
+
 ## License
 
 MIT © Matter & Motion

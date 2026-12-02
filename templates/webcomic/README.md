@@ -25,6 +25,10 @@ pnpm --filter @matterandmotion/webcomic-template dev
 
 On a fresh database, open `/_emdash/admin` and run setup with **Include sample content** to load the demo comic.
 
+## Setup checks
+
+With the site running, `pnpm doctor` checks it's set up the way the kit expects, and `pnpm migrate` adds what's missing after you update the kit's packages: fields, taxonomies, plugin settings and the index behind comic navigation. Both come from [`@matterandmotion/emdash-webcomic-cli`](../../packages/webcomic-cli/README.md); add `--url` and `--token` for a deployed site.
+
 ## Builds
 
 - **Node:** `pnpm build` (SQLite and local media).

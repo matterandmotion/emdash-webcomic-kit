@@ -1,0 +1,287 @@
+import type { Connection } from "./connection.js";
+import type { Database } from "./database.js";
+import { type Change, describeChange } from "./plan.js";
+import { compareVersions, type WranglerConfig } from "./project.js";
+import { DEFAULT_KIT, KIT_PLUGINS, type KitOptions, navigationIndex } from "./requirements.js";
+import { ADMIN_ROLE, type Site } from "./site.js";
+import { activePlugins, explain, planSite, readSiteState, type SiteState } from "./state.js";
+
+/**
+ * `doctor`: checks that a webcomic site is set up the way the kit expects. It
+ * only reads; `migrate` fixes what it can.
+ */
+
+export type CheckStatus = "ok" | "warn" | "fail" | "skip";
+
+export interface Check {
+	id: string;
+	title: string;
+	status: CheckStatus;
+	details: string[];
+	/** What to do about a warning or failure. */
+	fix?: string;
+}
+
+export interface DoctorInput {
+	root: string | null;
+	routes: readonly string[];
+	wrangler: WranglerConfig | { unreadable: string } | null;
+	emdashVersion: string | null;
+	connection: Connection;
+	site: Site;
+	database: Database | { reason: string };
+	kit?: KitOptions;
+}
+
+export const MIN_EMDASH_VERSION = "1.6.0";
+
+const MIGRATE_FIX = "Run `emdash-webcomic migrate`.";
+
+function check(
+	id: string,
+	title: string,
+	status: CheckStatus,
+	details: string[] = [],
+	fix?: string,
+): Check {
+	return { id, title, status, details, ...(fix ? { fix } : {}) };
+}
+
+function projectChecks(input: DoctorInput): Check[] {
+	if (!input.root) {
+		return [
+			check(
+				"project",
+				"Project",
+				"skip",
+				["No astro.config found here or above, so config and route checks were skipped."],
+				"Run this in your site's folder.",
+			),
+		];
+	}
+	const checks: Check[] = [];
+	const version = input.emdashVersion;
+	if (!version) {
+		checks.push(
+			check(
+				"project",
+				"Project",
+				"fail",
+				[`${input.root}: emdash isn't installed.`],
+				"Run `npm install`.",
+			),
+		);
+	} else if (compareVersions(version, MIN_EMDASH_VERSION) < 0) {
+		checks.push(
+			check(
+				"project",
+				"Project",
+				"fail",
+				[`EmDash ${version} is installed; the kit needs ${MIN_EMDASH_VERSION} or later.`],
+				`Update emdash to ${MIN_EMDASH_VERSION} or later.`,
+			),
+		);
+	} else {
+		checks.push(check("project", "Project", "ok", [`${input.root}, EmDash ${version}`]));
+	}
+
+	const wrangler = input.wrangler;
+	if (wrangler && "unreadable" in wrangler) {
+		checks.push(check("cloudflare", "Cloudflare config", "warn", [wrangler.unreadable]));
+	} else if (wrangler) {
+		const problems: string[] = [];
+		const db = wrangler.d1.find((d1) => d1.binding === "DB");
+		if (!db) problems.push("No D1 database is bound as DB.");
+		else if (!db.database_id)
+			problems.push(
+				`The D1 database ${db.database_name ?? "DB"} has no database_id yet; fill it in before deploying.`,
+			);
+		if (!wrangler.r2.some((r2) => r2.binding === "MEDIA"))
+			problems.push("No R2 bucket is bound as MEDIA, so uploads have nowhere to go.");
+		if (wrangler.crons.length === 0)
+			problems.push(
+				"There's no cron trigger, so scheduled comics publish late and queued emails aren't sent.",
+			);
+		if (!wrangler.vars.EMDASH_SITE_URL)
+			problems.push(
+				"EMDASH_SITE_URL isn't in vars. Without it Cloudflare serves images without resizing. Ignore this if it's set elsewhere.",
+			);
+		checks.push(
+			problems.length > 0
+				? check("cloudflare", "Cloudflare config", "warn", problems, `Edit ${wrangler.path}.`)
+				: check("cloudflare", "Cloudflare config", "ok", [wrangler.path]),
+		);
+	}
+	return checks;
+}
+
+function pluginCheck(state: SiteState): Check {
+	if (!state.plugins.ok) return check("plugins", "Plugins", "skip", [state.plugins.error]);
+	const active = activePlugins(state.plugins.value);
+	const details: string[] = [];
+	let status: CheckStatus = "ok";
+	let fix: string | undefined;
+	for (const plugin of KIT_PLUGINS) {
+		if (active.has(plugin.id)) {
+			details.push(`${plugin.id}: active`);
+			continue;
+		}
+		const installed = state.plugins.value.some((p) => p.id === plugin.id);
+		const what = installed ? "installed but not active" : "not installed";
+		details.push(`${plugin.id}: ${what} (${plugin.purpose})`);
+		if (plugin.need === "required") {
+			status = "fail";
+			fix = `Add ${plugin.package} to the plugins in astro.config.`;
+		} else if (plugin.need === "recommended" && status === "ok") {
+			status = "warn";
+			fix = `Add ${plugin.package} to the plugins in astro.config.`;
+		}
+	}
+	return check("plugins", "Plugins", status, details, fix);
+}
+
+function changesCheck(
+	id: string,
+	title: string,
+	changes: { ok: true; value: Change[] } | { ok: false; error: string },
+): Check {
+	if (!changes.ok) return check(id, title, "skip", [changes.error]);
+	if (changes.value.length === 0) return check(id, title, "ok");
+	return check(id, title, "warn", changes.value.map(describeChange), MIGRATE_FIX);
+}
+
+async function seriesSlugCheck(
+	site: Site,
+	routes: readonly string[],
+	kit: KitOptions,
+): Promise<Check> {
+	if (routes.length === 0) {
+		return check("series-slugs", "Series addresses", "skip", [
+			"No project folder to read routes from.",
+		]);
+	}
+	const reserved = new Set(routes);
+	const clashes: string[] = [];
+	try {
+		let cursor: string | undefined;
+		do {
+			const page = await site.list(kit.seriesCollection, cursor ? { cursor } : {});
+			for (const item of page.items) {
+				if (item.slug && reserved.has(item.slug.toLowerCase())) clashes.push(item.slug);
+			}
+			cursor = page.nextCursor;
+		} while (cursor);
+	} catch (error) {
+		return check("series-slugs", "Series addresses", "skip", [explain(error)]);
+	}
+	if (clashes.length === 0) return check("series-slugs", "Series addresses", "ok");
+	return check(
+		"series-slugs",
+		"Series addresses",
+		"fail",
+		clashes.map((slug) => `The series "${slug}" has the same address as the site's /${slug}.`),
+		"Change those series' slugs.",
+	);
+}
+
+async function indexCheck(input: DoctorInput, kit: KitOptions): Promise<Check> {
+	const index = navigationIndex(kit);
+	const title = "Navigation index";
+	if ("reason" in input.database) {
+		return check("navigation-index", title, "skip", [input.database.reason]);
+	}
+	try {
+		if (await input.database.hasIndex(index.name)) {
+			return check("navigation-index", title, "ok", [
+				`${index.name} in the ${input.database.description}`,
+			]);
+		}
+		return check(
+			"navigation-index",
+			title,
+			"warn",
+			[
+				`${index.name} is missing from the ${input.database.description}. Next and previous links get slower as a series grows.`,
+			],
+			MIGRATE_FIX,
+		);
+	} catch (error) {
+		return check("navigation-index", title, "skip", [explain(error)]);
+	}
+}
+
+export async function runDoctor(input: DoctorInput): Promise<Check[]> {
+	const kit = input.kit ?? DEFAULT_KIT;
+	const checks = projectChecks(input);
+
+	let state: SiteState;
+	try {
+		state = await readSiteState(input.site, input.routes, kit);
+	} catch (error) {
+		checks.push(
+			check(
+				"connection",
+				"Site",
+				"fail",
+				[`${input.site.url}: ${explain(error)}`, ...input.connection.notes],
+				"Check --url and how you sign in (--token, EMDASH_TOKEN or `npx emdash login`).",
+			),
+		);
+		checks.push(await indexCheck(input, kit));
+		return checks;
+	}
+
+	const who = state.user.name ?? state.user.email;
+	const connection = check("connection", "Site", "ok", [
+		`${input.site.url}, signed in as ${who} (${input.connection.source})`,
+		...input.connection.notes,
+	]);
+	if (state.user.role < ADMIN_ROLE) {
+		connection.status = "warn";
+		connection.details.push("Some checks need an administrator.");
+	}
+	checks.push(connection);
+	checks.push(pluginCheck(state));
+
+	const plan = planSite(state, input.routes, kit);
+	if (!plan.schema.ok) {
+		checks.push(check("schema", "Content model", "skip", [plan.schema.error]));
+	} else {
+		const { changes, conflicts } = plan.schema.value;
+		const result = changesCheck("schema", "Content model", { ok: true, value: changes });
+		if (conflicts.length > 0) {
+			result.status = "fail";
+			result.details.push(
+				...conflicts.map(
+					(conflict) => `${conflict.collection}.${conflict.field} ${conflict.reason}.`,
+				),
+			);
+			result.fix =
+				"Fix the conflicting fields by hand in the admin, then run `emdash-webcomic migrate`.";
+		}
+		checks.push(result);
+	}
+	checks.push(changesCheck("taxonomies", "Taxonomies", plan.taxonomies));
+
+	const settingChanges: Change[] = [];
+	const settingErrors: string[] = [];
+	for (const [plugin, changes] of plan.settings) {
+		if (changes.ok) settingChanges.push(...changes.value);
+		else settingErrors.push(`${plugin}: ${changes.error}`);
+	}
+	if (plan.settings.size === 0) {
+		checks.push(
+			check("settings", "Plugin settings", "skip", ["No kit plugins with settings are installed."]),
+		);
+	} else if (settingErrors.length > 0 && settingChanges.length === 0) {
+		checks.push(check("settings", "Plugin settings", "skip", settingErrors));
+	} else {
+		const result = changesCheck("settings", "Plugin settings", { ok: true, value: settingChanges });
+		result.details.push(...settingErrors);
+		checks.push(result);
+	}
+
+	checks.push(await seriesSlugCheck(input.site, input.routes, kit));
+	checks.push(await indexCheck(input, kit));
+	return checks;
+}

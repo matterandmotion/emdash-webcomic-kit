@@ -1,0 +1,248 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { type Io, main } from "../src/cli.js";
+import { SqliteDatabase } from "../src/database.js";
+import { Site, SiteError } from "../src/site.js";
+import { createFakeSite } from "./fake-site.js";
+
+let dir: string;
+beforeEach(async () => {
+	dir = mkdtempSync(join(tmpdir(), "webcomic-cli-"));
+	writeFileSync(join(dir, "astro.config.mjs"), "export default {}");
+	mkdirSync(join(dir, "src/pages"), { recursive: true });
+	for (const page of ["index.astro", "archive.astro", "search.astro"]) {
+		writeFileSync(join(dir, "src/pages", page), "");
+	}
+	mkdirSync(join(dir, "node_modules/emdash"), { recursive: true });
+	writeFileSync(
+		join(dir, "node_modules/emdash/package.json"),
+		JSON.stringify({ version: "1.6.0" }),
+	);
+	const db = new SqliteDatabase(join(dir, "data.db"));
+	await db.execute(
+		"CREATE TABLE ec_comics (id TEXT, series TEXT, number INTEGER, deleted_at TEXT)",
+	);
+});
+afterEach(() => {
+	rmSync(dir, { recursive: true, force: true });
+});
+
+function run(argv: string[], site: ReturnType<typeof createFakeSite>, answer = "") {
+	let stdout = "";
+	let stderr = "";
+	const io: Io = {
+		stdout: (text) => {
+			stdout += text;
+		},
+		stderr: (text) => {
+			stderr += text;
+		},
+		interactive: answer !== "",
+		prompt: async (question) => {
+			stdout += question;
+			return answer;
+		},
+		cwd: dir,
+		env: { EMDASH_TOKEN: site.token, XDG_CONFIG_HOME: join(dir, "config") },
+		fetch: site.fetch,
+	};
+	return main(["--url", "http://localhost:4321", ...argv], io).then((code) => ({
+		code,
+		stdout,
+		stderr,
+	}));
+}
+
+describe("doctor", () => {
+	it("passes a freshly seeded site except for what migrate adds", async () => {
+		const site = createFakeSite({ plugins: ["mm-comics", "mm-series"] });
+		const { code, stdout } = await run(["doctor", "--json"], site);
+		expect(code).toBe(0);
+		const { checks } = JSON.parse(stdout) as { checks: Array<{ id: string; status: string }> };
+		expect(Object.fromEntries(checks.map((check) => [check.id, check.status]))).toEqual({
+			project: "ok",
+			connection: "ok",
+			plugins: "ok",
+			schema: "ok",
+			taxonomies: "ok",
+			settings: "warn",
+			"series-slugs": "ok",
+			"navigation-index": "warn",
+		});
+		expect(site.log.every((entry) => entry.startsWith("GET "))).toBe(true);
+	});
+
+	it("fails without emdash-comics and when a series takes a page's address", async () => {
+		const site = createFakeSite({ plugins: [] });
+		site.content.set("series", [{ id: "s1", slug: "Archive", status: "published" }]);
+		const { code, stdout } = await run(["doctor"], site);
+		expect(code).toBe(1);
+		expect(stdout).toContain("✗ Plugins");
+		expect(stdout).toContain("mm-comics: not installed");
+		expect(stdout).toContain('The series "Archive" has the same address as the site\'s /Archive.');
+		expect(stdout).not.toContain("\u001b[");
+	});
+
+	it("explains a missing sign-in", async () => {
+		const site = createFakeSite();
+		const { code, stdout } = await run(["doctor", "--token", "ec_pat_wrong"], site);
+		expect(code).toBe(1);
+		expect(stdout).toContain("Not signed in. Pass --token, or run `npx emdash login`.");
+	});
+});
+
+describe("migrate", () => {
+	function breakSite(site: ReturnType<typeof createFakeSite>) {
+		const comics = site.collections.get("comics");
+		if (!comics) throw new Error("no comics");
+		comics.fields = comics.fields.filter((field) => field.slug !== "buy_print_url");
+		site.taxonomies = site.taxonomies.filter((taxonomy) => taxonomy.name !== "locations");
+	}
+
+	it("lists the changes with --dry-run and makes none", async () => {
+		const site = createFakeSite({ plugins: ["mm-comics", "mm-series"] });
+		breakSite(site);
+		const { code, stdout } = await run(["migrate", "--dry-run"], site);
+		expect(code).toBe(0);
+		expect(stdout).toContain("1. Add comics.buy_print_url (url)");
+		expect(stdout).toContain("2. Create the locations taxonomy for comics");
+		expect(stdout).toContain(
+			'Set mm-series schemaProfile from "creative-work" to "periodical-art"',
+		);
+		expect(stdout).toContain(
+			'Set mm-series reservedSlugs from (empty) to "_emdash, archive, search"',
+		);
+		expect(stdout).toContain("Create the navigation index mm_series_nav_comics");
+		expect(site.log.every((entry) => entry.startsWith("GET "))).toBe(true);
+	});
+
+	it("asks before changing anything, and needs --yes when it can't ask", async () => {
+		const site = createFakeSite();
+		breakSite(site);
+		const declined = await run(["migrate"], site, "n");
+		expect(declined.code).toBe(1);
+		expect(declined.stdout).toContain("Make these 3 changes to http://localhost:4321? [y/N]");
+		expect(declined.stdout).toContain("Nothing changed.");
+		const unattended = await run(["migrate"], site);
+		expect(unattended.code).toBe(1);
+		expect(unattended.stderr).toContain("Pass --yes");
+		expect(site.log.every((entry) => entry.startsWith("GET "))).toBe(true);
+	});
+
+	it("applies the plan, after which there's nothing left to do", async () => {
+		const site = createFakeSite({ plugins: ["mm-comics", "mm-series"] });
+		breakSite(site);
+		const first = await run(["migrate"], site, "y");
+		expect(first.code).toBe(0);
+		expect(first.stdout).toContain("Done: 5 changes made.");
+		expect(site.collections.get("comics")?.fields.at(-1)).toMatchObject({
+			slug: "buy_print_url",
+			type: "url",
+		});
+		expect(site.taxonomies.find((t) => t.name === "locations")?.collections).toEqual(["comics"]);
+		expect(site.settings.get("mm-series")?.values).toMatchObject({
+			schemaProfile: "periodical-art",
+			reservedSlugs: "_emdash, archive, search",
+		});
+		expect(await new SqliteDatabase(join(dir, "data.db")).hasIndex("mm_series_nav_comics")).toBe(
+			true,
+		);
+		expect(site.lastHeaders?.get("Origin")).toBe("http://localhost:4321");
+
+		const second = await run(["migrate", "--yes"], site);
+		expect(second.code).toBe(0);
+		expect(second.stdout).toContain("Nothing to change.");
+	});
+
+	it("stops at the first failure and says how far it got", async () => {
+		const site = createFakeSite({ plugins: ["mm-comics", "mm-series"] });
+		breakSite(site);
+		const settings = site.settings.get("mm-series");
+		if (settings) settings.schema = { ...settings.schema, gone: { type: "string" } };
+		const original = site.fetch;
+		site.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+			if (String(input).endsWith("/taxonomies") && init?.method === "POST") {
+				return new Response(JSON.stringify({ error: { code: "BOOM", message: "Disk full" } }), {
+					status: 500,
+				});
+			}
+			return original(input, init);
+		}) as typeof fetch;
+		const { code, stdout } = await run(["migrate", "--yes"], site);
+		expect(code).toBe(1);
+		expect(stdout).toContain("✗ Create the locations taxonomy for comics\n    Disk full");
+		expect(stdout).toContain("1 of 5 changes made. Fix the problem and run migrate again");
+	});
+
+	it("refuses to plan for someone who isn't an administrator", async () => {
+		const site = createFakeSite({ role: 40 });
+		const { code, stderr } = await run(["migrate", "--dry-run"], site);
+		expect(code).toBe(1);
+		expect(stderr).toContain("isn't an administrator");
+	});
+
+	it("leaves fields of the wrong type alone and says so", async () => {
+		const site = createFakeSite();
+		const thumbnail = site.collections.get("comics")?.fields.find((f) => f.slug === "thumbnail");
+		if (thumbnail) thumbnail.type = "string";
+		const { code, stdout } = await run(["migrate", "--dry-run"], site);
+		expect(code).toBe(1);
+		expect(stdout).toContain("comics.thumbnail is string on the site but image is required");
+	});
+});
+
+describe("the API client", () => {
+	it("signs in through the dev bypass and sends the session cookie", async () => {
+		const requests: Array<{ url: string; cookie: string | null }> = [];
+		const fakeFetch = (async (input: string | URL | Request, init?: RequestInit) => {
+			const url = String(input);
+			requests.push({ url, cookie: new Headers(init?.headers).get("Cookie") });
+			if (url.endsWith("/auth/dev-bypass")) {
+				const headers = new Headers();
+				headers.append("Set-Cookie", "astro-session=abc; Path=/; HttpOnly");
+				return new Response(null, { status: 200, headers });
+			}
+			return new Response(JSON.stringify({ success: true, data: { id: "u", role: 50 } }));
+		}) as typeof fetch;
+		const site = new Site({ url: "http://localhost:4321/", devBypass: true, fetch: fakeFetch });
+		await site.me();
+		await site.me();
+		expect(requests.map((r) => [r.url, r.cookie])).toEqual([
+			["http://localhost:4321/_emdash/api/auth/dev-bypass", null],
+			["http://localhost:4321/_emdash/api/auth/me", "astro-session=abc"],
+			["http://localhost:4321/_emdash/api/auth/me", "astro-session=abc"],
+		]);
+	});
+
+	it("says when the site still needs setting up, or isn't EmDash", async () => {
+		const setup = new Site({
+			url: "http://localhost:4321",
+			devBypass: true,
+			fetch: (async () => new Response(null, { status: 409 })) as typeof fetch,
+		});
+		await expect(setup.me()).rejects.toThrow(/isn't set up yet/);
+		const notEmDash = new Site({
+			url: "http://localhost:4321",
+			token: "t",
+			fetch: (async () => new Response("<html></html>")) as typeof fetch,
+		});
+		await expect(notEmDash.me()).rejects.toThrow(/Is http:\/\/localhost:4321 an EmDash site/);
+		const missing = new Site({
+			url: "http://localhost:4321",
+			token: "t",
+			fetch: (async () =>
+				new Response(
+					JSON.stringify({ error: { code: "NOT_FOUND", message: "No such collection" } }),
+					{
+						status: 404,
+					},
+				)) as typeof fetch,
+		});
+		expect(await missing.collection("comics")).toBeNull();
+		await expect(missing.me()).rejects.toEqual(
+			new SiteError("No such collection", 404, "NOT_FOUND"),
+		);
+	});
+});

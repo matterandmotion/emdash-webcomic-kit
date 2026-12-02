@@ -11,7 +11,9 @@
 		"build": "astro build",
 		"build:cloudflare": "EMDASH_TARGET=cloudflare astro build",
 		"start": "node ./dist/server/entry.mjs",
-		"smoke": "node ./scripts/smoke.mjs"
+		"smoke": "node ./scripts/smoke.mjs",
+		"doctor": "emdash-webcomic doctor",
+		"migrate": "emdash-webcomic migrate"
 	},
 	"dependencies": {
 		"@astrojs/cloudflare": "14.4.9",
@@ -26,6 +28,7 @@
 	},
 	"devDependencies": {
 		"@cloudflare/workers-types": "^5.20261127.1",
+		"@matterandmotion/emdash-webcomic-cli": "workspace:*",
 		"lightningcss": "1.33.0",
 		"wrangler": "4.169.1"
 	},

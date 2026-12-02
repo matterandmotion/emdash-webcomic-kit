@@ -1,0 +1,327 @@
+/**
+ * A small client for the EmDash REST API (`/_emdash/api`), covering the calls
+ * the CLI makes. Requests carry an API token, or on a local dev server a
+ * session from EmDash's dev bypass. Writes add the headers EmDash's CSRF check
+ * and Astro's origin check expect.
+ */
+
+export interface SiteOptions {
+	/** The site's address, e.g. `https://mycomic.example`. */
+	url: string;
+	/** An API token (`ec_pat_…`) or OAuth access token (`ec_oat_…`). */
+	token?: string | undefined;
+	/** Extra headers for every request, e.g. Cloudflare Access service tokens. */
+	headers?: Record<string, string> | undefined;
+	/** Sign in through EmDash's dev bypass (local `astro dev` only). */
+	devBypass?: boolean | undefined;
+	fetch?: typeof fetch | undefined;
+}
+
+export class SiteError extends Error {
+	constructor(
+		message: string,
+		readonly status: number,
+		readonly code: string,
+	) {
+		super(message);
+		this.name = "SiteError";
+	}
+}
+
+export interface SiteUser {
+	id: string;
+	email: string;
+	name: string | null;
+	role: number;
+}
+
+/** EmDash roles; schema and plugin changes need an administrator. */
+export const ADMIN_ROLE = 50;
+
+export interface SiteCollection {
+	slug: string;
+	label: string;
+	labelSingular?: string;
+	group?: string | null;
+}
+
+export interface SiteField {
+	slug: string;
+	label: string;
+	type: string;
+	required?: boolean;
+	indexed?: boolean;
+	searchable?: boolean;
+	widget?: string;
+	validation?: Record<string, unknown> | null;
+}
+
+export interface SiteCollectionWithFields extends SiteCollection {
+	fields: SiteField[];
+}
+
+export interface SiteTaxonomy {
+	name: string;
+	label: string;
+	labelSingular?: string;
+	hierarchical: boolean;
+	collections: string[];
+}
+
+export interface SitePlugin {
+	id: string;
+	name?: string;
+	version?: string;
+	enabled: boolean;
+	status?: string;
+	hasSettings?: boolean;
+}
+
+export interface SettingField {
+	type: string;
+	label?: string;
+	default?: unknown;
+	options?: Array<{ value: string; label?: string }>;
+}
+
+export interface PluginSettings {
+	schema: Record<string, SettingField>;
+	/** Current values; a setting that was never saved shows its default. */
+	values: Record<string, unknown>;
+}
+
+export interface ContentSummary {
+	id: string;
+	slug: string | null;
+	status: string;
+}
+
+export interface FieldInput {
+	slug: string;
+	label: string;
+	type: string;
+	required?: boolean | undefined;
+	indexed?: boolean | undefined;
+	searchable?: boolean | undefined;
+	widget?: string | undefined;
+	validation?: Record<string, unknown> | null | undefined;
+}
+
+export interface CollectionInput {
+	slug: string;
+	label: string;
+	labelSingular?: string | undefined;
+}
+
+export interface TaxonomyInput {
+	name: string;
+	label: string;
+	labelSingular?: string | undefined;
+	hierarchical?: boolean | undefined;
+	collections: string[];
+}
+
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/** Whether a URL points at this machine. */
+export function isLocalUrl(url: string): boolean {
+	try {
+		return LOCAL_HOSTS.has(new URL(url).hostname);
+	} catch {
+		return false;
+	}
+}
+
+function errorMessage(body: unknown): { code?: string; message?: string } {
+	if (!body || typeof body !== "object") return {};
+	const error = (body as { error?: unknown }).error;
+	if (!error || typeof error !== "object") return {};
+	const { code, message } = error as { code?: unknown; message?: unknown };
+	return {
+		...(typeof code === "string" ? { code } : {}),
+		...(typeof message === "string" ? { message } : {}),
+	};
+}
+
+export class Site {
+	readonly url: string;
+	readonly #token: string | undefined;
+	readonly #headers: Record<string, string>;
+	readonly #devBypass: boolean;
+	readonly #fetch: typeof fetch;
+	#cookie: string | null = null;
+	#signingIn: Promise<void> | null = null;
+
+	constructor(options: SiteOptions) {
+		const url = new URL(options.url);
+		this.url = `${url.origin}${url.pathname.replace(/\/+$/, "")}`;
+		this.#token = options.token;
+		this.#headers = { ...options.headers };
+		this.#devBypass = !options.token && options.devBypass === true;
+		this.#fetch = options.fetch ?? globalThis.fetch;
+	}
+
+	/** How requests are signed in, for messages. */
+	get auth(): "token" | "dev-bypass" | "none" {
+		if (this.#token) return "token";
+		return this.#devBypass ? "dev-bypass" : "none";
+	}
+
+	async #signIn(): Promise<void> {
+		const response = await this.#fetch(`${this.url}/_emdash/api/auth/dev-bypass`, {
+			redirect: "manual",
+			headers: this.#headers,
+		});
+		await response.body?.cancel();
+		if (response.status === 409) {
+			throw new SiteError(
+				`${this.url} isn't set up yet. Open ${this.url}/_emdash/admin to finish setup.`,
+				409,
+				"SETUP_REQUIRED",
+			);
+		}
+		const cookies = response.headers
+			.getSetCookie()
+			.map((cookie) => cookie.split(";")[0]?.trim())
+			.filter((cookie): cookie is string => Boolean(cookie));
+		if (response.status >= 400 || cookies.length === 0) {
+			throw new SiteError(
+				"Couldn't sign in with the dev bypass, which only works on a local `astro dev` server. Pass --token or set EMDASH_TOKEN.",
+				response.status,
+				"DEV_BYPASS_FAILED",
+			);
+		}
+		this.#cookie = cookies.join("; ");
+	}
+
+	async #ensureSignedIn(): Promise<void> {
+		if (!this.#devBypass || this.#cookie) return;
+		this.#signingIn ??= this.#signIn().finally(() => {
+			this.#signingIn = null;
+		});
+		await this.#signingIn;
+	}
+
+	/** Calls an API route (path relative to `/_emdash/api`) and returns its `data`. */
+	async request<T>(method: string, path: string, body?: unknown): Promise<T> {
+		await this.#ensureSignedIn();
+		const headers: Record<string, string> = { Accept: "application/json", ...this.#headers };
+		if (this.#token) headers.Authorization = `Bearer ${this.#token}`;
+		if (this.#cookie) headers.Cookie = this.#cookie;
+		if (method !== "GET" && method !== "HEAD") {
+			headers["X-EmDash-Request"] = "1";
+			headers.Origin = new URL(this.url).origin;
+		}
+		if (body !== undefined) headers["Content-Type"] = "application/json";
+
+		const response = await this.#fetch(`${this.url}/_emdash/api/${path}`, {
+			method,
+			headers,
+			redirect: "manual",
+			...(body === undefined ? {} : { body: JSON.stringify(body) }),
+		});
+		const text = await response.text();
+		let json: unknown;
+		try {
+			json = text ? JSON.parse(text) : undefined;
+		} catch {
+			json = undefined;
+		}
+		if (!response.ok) {
+			const { code, message } = errorMessage(json);
+			throw new SiteError(
+				message ?? `${method} ${path} returned ${response.status}`,
+				response.status,
+				code ?? `HTTP_${response.status}`,
+			);
+		}
+		if (json === undefined || typeof json !== "object" || json === null) {
+			throw new SiteError(
+				`${method} ${path} didn't return JSON. Is ${this.url} an EmDash site?`,
+				response.status,
+				"NOT_JSON",
+			);
+		}
+		return ("data" in json ? (json as { data: unknown }).data : json) as T;
+	}
+
+	me(): Promise<SiteUser> {
+		return this.request("GET", "auth/me");
+	}
+
+	async collections(): Promise<SiteCollection[]> {
+		return (await this.request<{ items: SiteCollection[] }>("GET", "schema/collections")).items;
+	}
+
+	/** A collection with its fields, or null when it doesn't exist. */
+	async collection(slug: string): Promise<SiteCollectionWithFields | null> {
+		try {
+			const data = await this.request<{ item: SiteCollectionWithFields }>(
+				"GET",
+				`schema/collections/${encodeURIComponent(slug)}?includeFields=true`,
+			);
+			return { ...data.item, fields: data.item.fields ?? [] };
+		} catch (error) {
+			if (error instanceof SiteError && error.status === 404) return null;
+			throw error;
+		}
+	}
+
+	async createCollection(input: CollectionInput): Promise<void> {
+		await this.request("POST", "schema/collections", input);
+	}
+
+	async createField(collection: string, input: FieldInput): Promise<void> {
+		await this.request(
+			"POST",
+			`schema/collections/${encodeURIComponent(collection)}/fields`,
+			input,
+		);
+	}
+
+	async updateField(
+		collection: string,
+		field: string,
+		changes: { indexed?: boolean; searchable?: boolean },
+	): Promise<void> {
+		await this.request(
+			"PUT",
+			`schema/collections/${encodeURIComponent(collection)}/fields/${encodeURIComponent(field)}`,
+			changes,
+		);
+	}
+
+	async taxonomies(): Promise<SiteTaxonomy[]> {
+		return (await this.request<{ taxonomies: SiteTaxonomy[] }>("GET", "taxonomies")).taxonomies;
+	}
+
+	async createTaxonomy(input: TaxonomyInput): Promise<void> {
+		await this.request("POST", "taxonomies", input);
+	}
+
+	async updateTaxonomy(name: string, changes: { collections: string[] }): Promise<void> {
+		await this.request("PUT", `taxonomies/${encodeURIComponent(name)}`, changes);
+	}
+
+	async plugins(): Promise<SitePlugin[]> {
+		return (await this.request<{ items: SitePlugin[] }>("GET", "admin/plugins")).items;
+	}
+
+	pluginSettings(id: string): Promise<PluginSettings> {
+		return this.request("GET", `admin/plugins/${encodeURIComponent(id)}/settings`);
+	}
+
+	async updatePluginSettings(id: string, values: Record<string, unknown>): Promise<void> {
+		await this.request("PUT", `admin/plugins/${encodeURIComponent(id)}/settings`, { values });
+	}
+
+	/** One page of a collection's entries (any status). */
+	list(
+		collection: string,
+		options: { limit?: number; cursor?: string } = {},
+	): Promise<{ items: ContentSummary[]; nextCursor?: string }> {
+		const query = new URLSearchParams({ limit: String(options.limit ?? 100) });
+		if (options.cursor) query.set("cursor", options.cursor);
+		return this.request("GET", `content/${encodeURIComponent(collection)}?${query}`);
+	}
+}
