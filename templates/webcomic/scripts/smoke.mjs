@@ -113,6 +113,37 @@ try {
 		`${imageOk ? "ok  " : "FAIL"} ${image?.status ?? "-"} comic page image ${src ?? "(none)"}`,
 	);
 	if (!imageOk) failed = true;
+
+	// The webcomic CLI imports comments by writing rows into EmDash's comments
+	// table, as EmDash's own WordPress import does. Write one the same way and
+	// read it back through EmDash's comment API, so an EmDash update that
+	// changes the table fails here.
+	const { SqliteDatabase, checkCommentsTable, commentRows, insertStatements } = await import(
+		"@matterandmotion/emdash-webcomic-cli"
+	);
+	const db = new SqliteDatabase(`${dataDir}/data.db`);
+	const problem = await checkCommentsTable(db);
+	const [comic] = await db.query("SELECT id FROM ec_comics WHERE slug = 'fog'");
+	let commentOk = false;
+	if (!problem && comic) {
+		const rows = commentRows("smoke", "comics", String(comic.id), [
+			{
+				id: "1",
+				author: "Smoke Test",
+				email: "smoke@example.test",
+				body: "Imported comment",
+				date: "2020-01-01T00:00:00.000Z",
+				status: "approved",
+			},
+		]);
+		await db.executeBatch(insertStatements(rows));
+		const listed = await (await fetch(`${base}/_emdash/api/comments/comics/${comic.id}`)).json();
+		commentOk = listed?.data?.items?.some((item) => item.body === "Imported comment") === true;
+	}
+	console.log(
+		`${commentOk ? "ok  " : "FAIL"} imported comment shows through the comment API${problem ? `: ${problem}` : ""}`,
+	);
+	if (!commentOk) failed = true;
 } catch (error) {
 	console.error(error);
 	failed = true;

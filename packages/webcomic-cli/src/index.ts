@@ -12,6 +12,12 @@ export {
 	SqliteDatabase,
 } from "./database.js";
 export { type Check, type CheckStatus, runDoctor } from "./doctor.js";
+export {
+	type CommentRow,
+	checkCommentsTable,
+	commentRows,
+	insertStatements,
+} from "./import/comments.js";
 export { MediaFetcher } from "./import/media.js";
 export { type RunResult, runImport } from "./import/run.js";
 export { StateFile } from "./import/state.js";
