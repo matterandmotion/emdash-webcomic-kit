@@ -8,7 +8,6 @@ import {
 	apiFetch,
 	createContent,
 	deleteContent,
-	deleteMedia,
 	fetchContentList,
 	fetchTrashedContent,
 	parseApiResponse,
@@ -17,10 +16,13 @@ import {
 	scheduleContent,
 	uploadMedia,
 } from "@emdash-cms/admin";
-import { toImageValue, type UploadedMedia } from "../media.js";
+import type { BatchInput } from "../../batches.js";
+import { PLUGIN_ID } from "../../id.js";
+import { readPages, toImageValue, type UploadedMedia } from "../media.js";
 import { splitTallImage } from "../slice.js";
 import type { PageItem } from "../types.js";
 import type { ComicCollection } from "./config.js";
+import { type Batch, type EntryState, parseBatches } from "./history.js";
 import type { ExistingEntry } from "./plan.js";
 
 /** Stops runaway paging on a very large collection. */
@@ -49,12 +51,18 @@ export async function listAll(collection: string, trash = false): Promise<Listed
 	return entries;
 }
 
-/**
- * The comic collection's entries by slug, with their series and number.
- * Trashed entries are included because they keep their slugs.
- */
-export async function loadExisting(config: ComicCollection): Promise<Map<string, ExistingEntry>> {
-	const existing = new Map<string, ExistingEntry>();
+/** What's in the comic collection already. */
+export interface ExistingIndex {
+	/** Every entry by slug, with its series and number. Trashed ones keep their slugs, so they're here too. */
+	entries: Map<string, ExistingEntry>;
+	/** For each image fingerprint, the slugs of the live entries whose pages came from it. */
+	fingerprints: Map<string, string[]>;
+	/** Each entry's ID, live or in the trash. */
+	states: Map<string, EntryState>;
+}
+
+export async function loadExisting(config: ComicCollection): Promise<ExistingIndex> {
+	const index: ExistingIndex = { entries: new Map(), fingerprints: new Map(), states: new Map() };
 	const [live, trashed] = await Promise.all([
 		listAll(config.collection),
 		listAll(config.collection, true),
@@ -68,52 +76,50 @@ export async function loadExisting(config: ComicCollection): Promise<Map<string,
 		const title = entry.data[config.titleField];
 		const series = config.seriesField ? entry.data[config.seriesField] : undefined;
 		const number = config.numberField ? entry.data[config.numberField] : undefined;
-		existing.set(entry.slug, {
+		index.entries.set(entry.slug, {
 			id: entry.id,
 			title: typeof title === "string" ? title : undefined,
 			series: typeof series === "string" ? series : undefined,
 			number: typeof number === "number" ? number : undefined,
 			trashed: inTrash,
 		});
+		index.states.set(entry.id, inTrash ? "trashed" : "live");
+		if (inTrash) continue;
+		for (const page of readPages(entry.data[config.pagesField])) {
+			if (!page.sourceHash) continue;
+			const slugs = index.fingerprints.get(page.sourceHash) ?? [];
+			if (!slugs.includes(entry.slug)) slugs.push(entry.slug);
+			index.fingerprints.set(page.sourceHash, slugs);
+		}
 	}
-	return existing;
+	return index;
 }
 
 /**
- * Uploads a comic's images in order, splitting tall strips, as `pages` items.
- * If one fails, the ones already uploaded are deleted again.
+ * Uploads a comic's images in order, splitting tall strips, as `pages` items
+ * that keep each file's fingerprint.
+ *
+ * If one fails, the ones already uploaded stay in the media library. They
+ * can't safely be deleted: EmDash hands back the existing media item when the
+ * same file is uploaded again, so an image may belong to another comic too.
+ * A retry reuses them for the same reason.
  */
 export async function uploadPages(
-	files: File[],
+	files: Array<{ file: File; hash?: string | undefined }>,
 	onProgress: (message: string) => void,
 ): Promise<PageItem[]> {
 	const pages: PageItem[] = [];
-	try {
-		for (const file of files) {
-			onProgress(`Preparing ${file.name}`);
-			for (const part of await splitTallImage(file)) {
-				onProgress(`Uploading ${part.name}`);
-				const item: UploadedMedia = await uploadMedia(part);
-				pages.push({ image: toImageValue(item), alt: "", transcript: "", hovertext: "" });
-			}
+	for (const { file, hash } of files) {
+		onProgress(`Preparing ${file.name}`);
+		for (const part of await splitTallImage(file)) {
+			onProgress(`Uploading ${part.name}`);
+			const item: UploadedMedia = await uploadMedia(part);
+			const page: PageItem = { image: toImageValue(item), alt: "", transcript: "", hovertext: "" };
+			if (hash) page.sourceHash = hash;
+			pages.push(page);
 		}
-	} catch (cause) {
-		await discardPages(pages);
-		throw cause;
 	}
 	return pages;
-}
-
-/** Deletes uploaded page images that no entry uses (best effort). */
-export async function discardPages(pages: PageItem[]): Promise<void> {
-	for (const page of pages) {
-		if (!page.image?.id) continue;
-		try {
-			await deleteMedia(page.image.id);
-		} catch {
-			// Left in the media library; harmless.
-		}
-	}
 }
 
 export interface NewComic {
@@ -185,4 +191,25 @@ export async function trashComic(collection: string, id: string): Promise<void> 
 		if (cause instanceof ApiResponseError && cause.status === 404) return;
 		throw cause;
 	}
+}
+
+const ROUTES = `${API_BASE}/plugins/${PLUGIN_ID}`;
+
+/** The collection's recent bulk uploads, newest first. */
+export async function fetchBatches(collection: string): Promise<Batch[]> {
+	const response = await apiFetch(`${ROUTES}/batches?${new URLSearchParams({ collection })}`);
+	const data = (await parseApiResponse(response, "Couldn't load recent uploads")) as {
+		batches?: unknown;
+	} | null;
+	return parseBatches(data?.batches);
+}
+
+/** Records a bulk upload with the comics it has created so far. */
+export async function recordBatch(batch: BatchInput): Promise<void> {
+	const response = await apiFetch(`${ROUTES}/save-batch`, {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify(batch),
+	});
+	await parseApiResponse(response, "Couldn't record the upload");
 }

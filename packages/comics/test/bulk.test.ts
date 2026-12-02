@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { findComicCollections, type ManifestLike } from "../src/admin/bulk/config.js";
-import { type Batch, parseHistory, upsertBatch } from "../src/admin/bulk/history.js";
+import { type Batch, batchStatus, parseBatches } from "../src/admin/bulk/history.js";
 import {
 	type ExistingEntry,
 	formatLocalDateTime,
@@ -272,6 +272,74 @@ describe("the plan", () => {
 	});
 });
 
+describe("spotting images already in a comic", () => {
+	const existing = new Map<string, ExistingEntry>([
+		["fog", { id: "B", title: "Fog", series: "lighthouse", number: 2 }],
+		["old", { id: "T", title: "Old", series: "lighthouse", number: 4, trashed: true }],
+	]);
+	const fingerprints = new Map([
+		["sha1:fog-1", ["fog"]],
+		["sha1:fog-2", ["fog"]],
+		["sha1:old", ["old"]],
+	]);
+	const base: PlanOptions = {
+		series: "lighthouse",
+		seriesTitle: "The Lighthouse",
+		titleMode: "series-number",
+		startNumber: 3,
+		existing,
+		fingerprints,
+		publishing: { mode: "draft" },
+	};
+	const hashed = (path: string, hash: string) => ({
+		name: path.split("/").pop() ?? path,
+		path,
+		hash,
+	});
+
+	it("skips a comic whose images were all uploaded before, whatever its title", () => {
+		const groups = groupFiles(
+			[hashed("ep2/1.png", "sha1:fog-1"), hashed("ep2/2.png", "sha1:fog-2")],
+			"folder",
+		);
+		const [row] = planRows(groups, base);
+		expect(row).toMatchObject({
+			slug: "fog",
+			title: "Fog",
+			state: "exists",
+			number: 2,
+			existingId: "B",
+			note: "Already uploaded (same images)",
+		});
+	});
+
+	it("warns about some images already in a comic, and still creates it", () => {
+		const groups = groupFiles(
+			[hashed("ep3/1.png", "sha1:fog-1"), hashed("ep3/2.png", "sha1:new")],
+			"folder",
+		);
+		const [row] = planRows(groups, { ...base, startNumber: 2 });
+		expect(row).toMatchObject({ slug: "the-lighthouse-2", state: "new", number: 2 });
+		expect(row?.note).toBe("1 of 2 images are already in “Fog”. Number 2 is already used");
+	});
+
+	it("creates a comic with the same images when its slug is typed", () => {
+		const groups = groupFiles([hashed("fog.png", "sha1:fog-1")], "each");
+		const overrides = new Map([["fog", { slug: "fog-again" }]]);
+		const [row] = planRows(groups, base, overrides);
+		expect(row).toMatchObject({ slug: "fog-again", state: "new", note: "Same images as “Fog”" });
+	});
+
+	it("ignores comics in the trash and files it couldn't read", () => {
+		const groups = groupFiles([hashed("old.png", "sha1:old"), file("unread.png")], "each");
+		const rows = planRows(groups, base);
+		expect(rows.map((row) => [row.slug, row.state, row.note])).toEqual([
+			["the-lighthouse-3", "new", undefined],
+			["the-lighthouse-4", "new", undefined],
+		]);
+	});
+});
+
 describe("finding comic collections", () => {
 	const manifest: ManifestLike = {
 		timezone: "Asia/Dhaka",
@@ -332,29 +400,35 @@ describe("finding comic collections", () => {
 	});
 });
 
-describe("batch history", () => {
+describe("recent uploads", () => {
 	const batch = (id: string): Batch => ({
 		id,
 		collection: "comics",
 		createdAt: "2026-12-02T10:00:00.000Z",
-		entries: [{ id: `${id}-1`, title: "Storm" }],
+		by: { id: "u1", name: "Ana" },
+		entries: [
+			{ id: `${id}-1`, title: "Storm" },
+			{ id: `${id}-2`, title: "Dawn" },
+			{ id: `${id}-3`, title: "Dusk" },
+		],
 	});
 
-	it("reads stored history, dropping anything malformed", () => {
-		expect(parseHistory(null)).toEqual([]);
-		expect(parseHistory("not json")).toEqual([]);
-		expect(parseHistory(JSON.stringify({ id: "x" }))).toEqual([]);
-		expect(
-			parseHistory(JSON.stringify([batch("a"), { id: "b" }, { ...batch("c"), entries: [{}] }])),
-		).toEqual([batch("a")]);
-	});
-
-	it("keeps the newest batches first, replacing older copies", () => {
-		const history = upsertBatch([batch("a"), batch("b")], { ...batch("b"), undoneAt: "now" }, 2);
-		expect(history.map((item) => [item.id, item.undoneAt])).toEqual([
-			["b", "now"],
-			["a", undefined],
+	it("reads the route's batches, dropping anything malformed", () => {
+		expect(parseBatches(undefined)).toEqual([]);
+		expect(parseBatches({ id: "x" })).toEqual([]);
+		const { by: _, ...anonymous } = batch("b");
+		expect(parseBatches([batch("a"), anonymous, { ...batch("c"), entries: [{}] }, null])).toEqual([
+			batch("a"),
 		]);
-		expect(upsertBatch(history, batch("c"), 2).map((item) => item.id)).toEqual(["c", "b"]);
+	});
+
+	it("reads what became of a batch's comics from the content", () => {
+		const states = new Map([
+			["a-1", "live"],
+			["a-2", "trashed"],
+		] as const);
+		const status = batchStatus(batch("a"), states);
+		expect(status.live.map((entry) => entry.title)).toEqual(["Storm"]);
+		expect(status.trashed.map((entry) => entry.title)).toEqual(["Dawn"]);
 	});
 });

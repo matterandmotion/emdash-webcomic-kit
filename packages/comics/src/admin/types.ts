@@ -16,6 +16,8 @@ export interface PageItem {
 	alt: string;
 	transcript: string;
 	hovertext: string;
+	/** Fingerprint of the file the page came from (see fingerprint.ts). */
+	sourceHash?: string;
 }
 
 /** The value EmDash's image fields store. */

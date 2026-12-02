@@ -1,4 +1,5 @@
-import type { ImageValue } from "./types.js";
+import { FINGERPRINT } from "./fingerprint.js";
+import type { ImageValue, PageItem } from "./types.js";
 
 /** The fields of an uploaded media item that an image value keeps. */
 export interface UploadedMedia {
@@ -54,20 +55,21 @@ export function previewUrl(value: ImageValue | null | undefined): string | undef
 }
 
 /** Normalizes a stored `pages` value into page items, dropping anything malformed. */
-export function readPages(value: unknown): Array<{
-	image: ImageValue | null;
-	alt: string;
-	transcript: string;
-	hovertext: string;
-}> {
+export function readPages(value: unknown): PageItem[] {
 	if (!Array.isArray(value)) return [];
 	return value
 		.filter((item): item is Record<string, unknown> => typeof item === "object" && item !== null)
-		.map((item) => ({
-			image:
-				typeof item.image === "object" && item.image !== null ? (item.image as ImageValue) : null,
-			alt: typeof item.alt === "string" ? item.alt : "",
-			transcript: typeof item.transcript === "string" ? item.transcript : "",
-			hovertext: typeof item.hovertext === "string" ? item.hovertext : "",
-		}));
+		.map((item) => {
+			const page: PageItem = {
+				image:
+					typeof item.image === "object" && item.image !== null ? (item.image as ImageValue) : null,
+				alt: typeof item.alt === "string" ? item.alt : "",
+				transcript: typeof item.transcript === "string" ? item.transcript : "",
+				hovertext: typeof item.hovertext === "string" ? item.hovertext : "",
+			};
+			if (typeof item.sourceHash === "string" && FINGERPRINT.test(item.sourceHash)) {
+				page.sourceHash = item.sourceHash;
+			}
+			return page;
+		});
 }

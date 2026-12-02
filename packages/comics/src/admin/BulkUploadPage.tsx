@@ -1,23 +1,25 @@
 import { Banner, Button, Checkbox, Input, Select, Text } from "@cloudflare/kumo";
 import { fetchManifest } from "@emdash-cms/admin";
 import { type DragEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { BATCH_RETENTION_DAYS, type BatchInput } from "../batches.js";
 import {
 	createComic,
 	deleteComicForGood,
-	discardPages,
+	type ExistingIndex,
+	fetchBatches,
 	listAll,
 	loadExisting,
 	publishComic,
+	recordBatch,
 	scheduleComic,
 	trashComic,
 	uploadPages,
 } from "./bulk/api.js";
 import { type ComicCollection, findComicCollections, type ManifestLike } from "./bulk/config.js";
-import { filesFromDrop, fromFileList, type UploadFile } from "./bulk/files.js";
-import { type Batch, historyStore, upsertBatch } from "./bulk/history.js";
+import { filesFromDrop, fingerprintFiles, fromFileList, type UploadFile } from "./bulk/files.js";
+import { type Batch, batchStatus } from "./bulk/history.js";
 import {
 	type Cadence,
-	type ExistingEntry,
 	formatLocalDateTime,
 	type GroupMode,
 	groupFiles,
@@ -179,9 +181,10 @@ export function BulkUploadPage() {
 
 	const [seriesOptions, setSeriesOptions] = useState<Option[]>([]);
 	const [chapterOptions, setChapterOptions] = useState<ChapterOption[]>([]);
-	const [existing, setExisting] = useState<Map<string, ExistingEntry> | null>(null);
+	const [existing, setExisting] = useState<ExistingIndex | null>(null);
 
 	const [files, setFiles] = useState<UploadFile[]>([]);
+	const [reading, setReading] = useState<{ done: number; total: number } | null>(null);
 	const [mode, setMode] = useState<GroupMode>("each");
 	const [dragging, setDragging] = useState(false);
 	const fileInput = useRef<HTMLInputElement>(null);
@@ -207,7 +210,7 @@ export function BulkUploadPage() {
 	);
 	const stopRequested = useRef(false);
 
-	const [history, setHistory] = useState<Batch[]>(() => historyStore.read());
+	const [history, setHistory] = useState<Batch[]>([]);
 	const [confirm, setConfirm] = useState<{ batch: string; action: BatchAction } | null>(null);
 	const [busy, setBusy] = useState<string | null>(null);
 	const [batchError, setBatchError] = useState<string | null>(null);
@@ -235,11 +238,23 @@ export function BulkUploadPage() {
 		setExisting(await loadExisting(config));
 	}, [config]);
 
+	// Recent uploads are a convenience: if they can't load, the page still works.
+	const reloadHistory = useCallback(async () => {
+		if (!config) return;
+		try {
+			setHistory(await fetchBatches(config.collection));
+		} catch (cause) {
+			setBatchError(`Couldn't load recent uploads: ${message(cause)}`);
+		}
+	}, [config]);
+
 	// Series, chapters and existing comics for the chosen collection.
 	useEffect(() => {
 		if (!config) return;
 		let active = true;
 		setExisting(null);
+		setHistory([]);
+		void reloadHistory();
 		const seriesCollection = config.seriesCollection;
 		const chaptersCollection = config.chaptersCollection;
 		Promise.all([
@@ -271,7 +286,7 @@ export function BulkUploadPage() {
 		return () => {
 			active = false;
 		};
-	}, [config]);
+	}, [config, reloadHistory]);
 
 	const groups = useMemo(() => groupFiles(files, mode), [files, mode]);
 	const seriesTitle = seriesOptions.find((option) => option.value === series)?.label;
@@ -282,7 +297,7 @@ export function BulkUploadPage() {
 	const autoNumber = useMemo(() => {
 		if (!existing) return 1;
 		const used: number[] = [];
-		for (const entry of existing.values()) {
+		for (const entry of existing.entries.values()) {
 			const sameSeries = !config?.seriesField || entry.series === series;
 			if (entry.number !== undefined && sameSeries && !entry.trashed) {
 				used.push(entry.number);
@@ -319,7 +334,8 @@ export function BulkUploadPage() {
 							seriesTitle,
 							titleMode,
 							startNumber,
-							existing,
+							existing: existing.entries,
+							fingerprints: existing.fingerprints,
 							publishing,
 						},
 						overrides,
@@ -340,12 +356,21 @@ export function BulkUploadPage() {
 			...(timeZone ? { timeZone } : {}),
 		}).format(date);
 
-	function addFiles(added: UploadFile[]) {
-		setFiles((current) => {
-			const seen = new Set(current.map((item) => item.path));
-			return [...current, ...added.filter((item) => !seen.has(item.path))];
-		});
+	/** Reads the files' fingerprints, so the review can spot images already in a comic. */
+	async function addFiles(added: UploadFile[]) {
+		if (added.length === 0) return;
 		setResults(new Map());
+		const total = added.length;
+		setReading({ done: 0, total });
+		try {
+			const read = await fingerprintFiles(added, (done) => setReading({ done, total }));
+			setFiles((current) => {
+				const seen = new Set(current.map((item) => item.path));
+				return [...current, ...read.filter((item) => !seen.has(item.path))];
+			});
+		} finally {
+			setReading(null);
+		}
 	}
 
 	function override(key: string, change: RowOverride) {
@@ -364,18 +389,22 @@ export function BulkUploadPage() {
 
 	async function run() {
 		if (!config || toCreate.length === 0) return;
-		const batch: Batch = {
+		const batch: BatchInput = {
 			id: crypto.randomUUID(),
 			collection: config.collection,
-			series: config.seriesField ? series : undefined,
-			createdAt: new Date().toISOString(),
+			...(config.seriesField && series ? { series } : {}),
 			entries: [],
 		};
-		const record = (id: string, title: string) => {
+		// Each save sends the whole list, so one that fails is made good by the next.
+		let recordError: string | null = null;
+		const record = async (id: string, title: string) => {
 			batch.entries.push({ id, title });
-			const next = upsertBatch(historyStore.read(), batch);
-			historyStore.write(next);
-			setHistory(next);
+			try {
+				await recordBatch(batch);
+				recordError = null;
+			} catch (cause) {
+				recordError = message(cause);
+			}
 		};
 		const setResult = (key: string, result: RowResult) =>
 			setResults((current) => new Map(current).set(key, result));
@@ -383,6 +412,7 @@ export function BulkUploadPage() {
 		stopRequested.current = false;
 		setRunning(true);
 		setResults(new Map());
+		setBatchError(null);
 		const total = toCreate.length;
 		for (const [index, row] of toCreate.entries()) {
 			if (stopRequested.current) break;
@@ -390,26 +420,17 @@ export function BulkUploadPage() {
 				setProgress({ done: index, total, text: `${row.title}: ${text}` });
 			let createdId: string | null = null;
 			try {
-				const pages = await uploadPages(
-					row.files.map((item) => item.file),
-					step,
-				);
+				const pages = await uploadPages(row.files, step);
 				step("Creating");
-				try {
-					createdId = await createComic(config, {
-						slug: row.slug,
-						title: row.title,
-						series: config.seriesField ? series : undefined,
-						chapter: chapter || undefined,
-						number: row.number,
-						pages,
-					});
-				} catch (cause) {
-					// No entry uses the images, so don't leave them behind.
-					await discardPages(pages);
-					throw cause;
-				}
-				record(createdId, row.title);
+				createdId = await createComic(config, {
+					slug: row.slug,
+					title: row.title,
+					series: config.seriesField ? series : undefined,
+					chapter: chapter || undefined,
+					number: row.number,
+					pages,
+				});
+				await record(createdId, row.title);
 				if (publishMode === "publish") {
 					step("Publishing");
 					await publishComic(config.collection, createdId);
@@ -432,34 +453,34 @@ export function BulkUploadPage() {
 		}
 		setProgress(null);
 		setRunning(false);
+		if (recordError) {
+			setBatchError(
+				`This upload isn't in Recent uploads, so it can't be undone from here: ${recordError}`,
+			);
+		}
 		// Created comics now show as existing, and the next number moves on.
 		try {
-			await reloadExisting();
+			await Promise.all([reloadExisting(), reloadHistory()]);
 		} catch (cause) {
 			setLoadError(message(cause));
 		}
 	}
 
 	/**
-	 * Undo moves a batch's comics to the trash. Deleting for good (only after
-	 * that) frees their slugs, so the same files can be uploaded again.
+	 * Undo moves a batch's live comics to the trash. Deleting for good (once
+	 * none is live) frees their slugs, so the same files can be uploaded again.
 	 */
 	async function batchAction(batch: Batch, action: BatchAction) {
+		if (!existing) return;
 		setConfirm(null);
 		setBusy(batch.id);
 		setBatchError(null);
+		const { live, trashed } = batchStatus(batch, existing.states);
 		try {
-			for (const entry of batch.entries) {
+			for (const entry of action === "trash" ? live : trashed) {
 				if (action === "trash") await trashComic(batch.collection, entry.id);
 				else await deleteComicForGood(batch.collection, entry.id);
 			}
-			const now = new Date().toISOString();
-			const next = upsertBatch(
-				historyStore.read(),
-				action === "trash" ? { ...batch, undoneAt: now } : { ...batch, deletedAt: now },
-			);
-			historyStore.write(next);
-			setHistory(next);
 			setResults(new Map());
 			await reloadExisting();
 		} catch (cause) {
@@ -472,9 +493,9 @@ export function BulkUploadPage() {
 	const onDrop = (event: DragEvent<HTMLDivElement>) => {
 		event.preventDefault();
 		setDragging(false);
-		filesFromDrop(event.dataTransfer).then(addFiles, (cause: unknown) =>
-			setLoadError(message(cause)),
-		);
+		filesFromDrop(event.dataTransfer)
+			.then((list) => addFiles(list))
+			.catch((cause: unknown) => setLoadError(message(cause)));
 	};
 
 	if (loadError) {
@@ -511,6 +532,13 @@ export function BulkUploadPage() {
 			</div>
 		);
 	}
+
+	// Batches whose comics are all deleted for good have nothing left to act on.
+	const recent = existing
+		? history
+				.map((batch) => ({ batch, ...batchStatus(batch, existing.states) }))
+				.filter(({ live, trashed }) => live.length + trashed.length > 0)
+		: [];
 
 	const groupedBy = {
 		each: "One comic per image",
@@ -555,13 +583,17 @@ export function BulkUploadPage() {
 					onDragLeave={() => setDragging(false)}
 					onDrop={onDrop}
 				>
-					<Button variant="secondary" onClick={() => fileInput.current?.click()} disabled={running}>
+					<Button
+						variant="secondary"
+						onClick={() => fileInput.current?.click()}
+						disabled={running || reading !== null}
+					>
 						Choose images
 					</Button>
 					<Button
 						variant="secondary"
 						onClick={() => folderInput.current?.click()}
-						disabled={running}
+						disabled={running || reading !== null}
 					>
 						Choose a folder
 					</Button>
@@ -572,7 +604,7 @@ export function BulkUploadPage() {
 						multiple
 						hidden
 						onChange={(event) => {
-							if (event.target.files) addFiles(fromFileList(event.target.files));
+							if (event.target.files) void addFiles(fromFileList(event.target.files));
 							event.target.value = "";
 						}}
 					/>
@@ -585,7 +617,7 @@ export function BulkUploadPage() {
 						multiple
 						hidden
 						onChange={(event) => {
-							if (event.target.files) addFiles(fromFileList(event.target.files));
+							if (event.target.files) void addFiles(fromFileList(event.target.files));
 							event.target.value = "";
 						}}
 					/>
@@ -769,6 +801,10 @@ export function BulkUploadPage() {
 				</Text>
 				{existing === null ? (
 					<Text variant="secondary">Checking existing {config.label.toLowerCase()}…</Text>
+				) : reading ? (
+					<Text variant="secondary">
+						Reading images: {reading.done} of {reading.total}…
+					</Text>
 				) : rows.length === 0 ? (
 					<Text variant="secondary">Add images to see what will be created.</Text>
 				) : (
@@ -864,7 +900,9 @@ export function BulkUploadPage() {
 					<Button
 						variant="primary"
 						onClick={() => void run()}
-						disabled={running || toCreate.length === 0 || missingSeries || badSchedule}
+						disabled={
+							running || reading !== null || toCreate.length === 0 || missingSeries || badSchedule
+						}
 					>
 						{running
 							? "Creating…"
@@ -885,81 +923,81 @@ export function BulkUploadPage() {
 				</div>
 			</section>
 
-			{history.length > 0 && (
+			{recent.length > 0 && (
 				<section style={styles.section}>
 					<Text variant="heading3" as="h2">
 						Recent uploads
 					</Text>
 					<Text variant="secondary" size="sm">
-						Remembered in this browser. Undo moves a batch's comics to the trash, where they can be
-						restored. Deleting them for good from here frees their slugs for a fresh upload. Their
-						images stay in the media library either way.
+						Uploads from the last {BATCH_RETENTION_DAYS} days, by anyone. Undo moves a batch's
+						comics to the trash, where they can be restored. Deleting them for good from here frees
+						their slugs for a fresh upload. Their images stay in the media library either way.
 					</Text>
 					{batchError && (
 						<Banner variant="error" title="That didn't finish" description={batchError} />
 					)}
-					{history.map((batch) => {
-						const count = batch.entries.length;
+					{recent.map(({ batch, live, trashed }) => {
+						const action: BatchAction = live.length > 0 ? "trash" : "delete";
+						const count = action === "trash" ? live.length : trashed.length;
 						const comics = `${count} ${count === 1 ? "comic" : "comics"}`;
+						const total = batch.entries.length;
 						const seriesName = seriesOptions.find((option) => option.value === batch.series)?.label;
-						const action: BatchAction | null = batch.deletedAt
-							? null
-							: batch.undoneAt
-								? "delete"
-								: "trash";
 						const asking = confirm?.batch === batch.id && confirm.action === action;
 						return (
 							<div key={batch.id} style={styles.row}>
 								<Text>
-									{new Date(batch.createdAt).toLocaleString()} · {comics}
+									{formatDate(new Date(batch.createdAt))} · {total}{" "}
+									{total === 1 ? "comic" : "comics"}
 									{batch.series ? ` in ${seriesName ?? batch.series}` : ""}
-									{batch.deletedAt
-										? " · deleted for good"
-										: batch.undoneAt
-											? " · in the trash"
+									{batch.by.name ? ` · by ${batch.by.name}` : ""}
+									{live.length === 0
+										? " · in the trash"
+										: trashed.length > 0
+											? ` · ${trashed.length} in the trash`
 											: ""}
 								</Text>
-								{action &&
-									count > 0 &&
-									(asking ? (
-										<>
-											<Button
-												variant="destructive"
-												size="sm"
-												onClick={() => void batchAction(batch, action)}
-												disabled={busy !== null || running}
-											>
-												{action === "trash"
-													? `Move ${comics} to the trash`
-													: `Delete ${comics} for good`}
-											</Button>
-											<Button variant="ghost" size="sm" onClick={() => setConfirm(null)}>
-												Cancel
-											</Button>
-											{action === "delete" && (
-												<Text variant="secondary" size="sm">
-													This can't be undone.
-												</Text>
-											)}
-										</>
-									) : (
+								{asking ? (
+									<>
 										<Button
-											variant="secondary"
+											variant="destructive"
 											size="sm"
-											onClick={() => setConfirm({ batch: batch.id, action })}
+											onClick={() => void batchAction(batch, action)}
 											disabled={busy !== null || running}
 										>
-											{busy === batch.id
-												? "Working…"
-												: action === "trash"
-													? "Undo"
-													: "Delete for good"}
+											{action === "trash"
+												? `Move ${comics} to the trash`
+												: `Delete ${comics} for good`}
 										</Button>
-									))}
+										<Button variant="ghost" size="sm" onClick={() => setConfirm(null)}>
+											Cancel
+										</Button>
+										{action === "delete" && (
+											<Text variant="secondary" size="sm">
+												This can't be undone.
+											</Text>
+										)}
+									</>
+								) : (
+									<Button
+										variant="secondary"
+										size="sm"
+										onClick={() => setConfirm({ batch: batch.id, action })}
+										disabled={busy !== null || running}
+									>
+										{busy === batch.id
+											? "Working…"
+											: action === "trash"
+												? "Undo"
+												: "Delete for good"}
+									</Button>
+								)}
 							</div>
 						);
 					})}
 				</section>
+			)}
+			{recent.length === 0 && batchError && (
+				<Banner variant="error" title="That didn't finish" description={batchError} />
 			)}
 		</div>
 	);

@@ -1,6 +1,7 @@
 import { Button, Input, InputArea, Text } from "@cloudflare/kumo";
 import { uploadMedia } from "@emdash-cms/admin";
 import { type ChangeEvent, type DragEvent, useRef, useState } from "react";
+import { tryFingerprint } from "./fingerprint.js";
 import { previewUrl, readPages, toImageValue, type UploadedMedia } from "./media.js";
 import { splitTallImage } from "./slice.js";
 import type { FieldWidgetProps, PageItem } from "./types.js";
@@ -66,16 +67,21 @@ export function ComicPagesField({ value, onChange, label, id }: FieldWidgetProps
 		try {
 			for (const file of files) {
 				setStatus(`Preparing ${file.name}…`);
+				const sourceHash = await tryFingerprint(file);
 				const parts = await splitTallImage(file);
 				for (const part of parts) {
 					uploaded++;
 					setStatus(`Uploading ${part.name} (${uploaded})…`);
 					const item: UploadedMedia = await uploadMedia(part);
 					// Save after every upload, so a failure later keeps what's done.
-					save([
-						...latest.current,
-						{ image: toImageValue(item), alt: "", transcript: "", hovertext: "" },
-					]);
+					const page: PageItem = {
+						image: toImageValue(item),
+						alt: "",
+						transcript: "",
+						hovertext: "",
+					};
+					if (sourceHash) page.sourceHash = sourceHash;
+					save([...latest.current, page]);
 				}
 			}
 		} catch (cause) {

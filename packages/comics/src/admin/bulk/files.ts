@@ -1,4 +1,5 @@
 /** Collecting image files from pickers and drops, including whole folders. */
+import { tryFingerprint } from "../fingerprint.js";
 import type { SourceFile } from "./plan.js";
 
 export interface UploadFile extends SourceFile {
@@ -59,4 +60,17 @@ export function filesFromDrop(transfer: DataTransfer): Promise<UploadFile[]> {
 		for (const entry of entries) await walk(entry, out);
 		return out;
 	})();
+}
+
+/** Adds each file's fingerprint, reading the files one at a time. */
+export async function fingerprintFiles(
+	files: UploadFile[],
+	onProgress?: (done: number) => void,
+): Promise<UploadFile[]> {
+	const out: UploadFile[] = [];
+	for (const item of files) {
+		out.push({ ...item, hash: await tryFingerprint(item.file) });
+		onProgress?.(out.length);
+	}
+	return out;
 }

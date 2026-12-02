@@ -1,12 +1,20 @@
-import { definePlugin, type PluginDescriptor } from "emdash";
+import { definePlugin, type PluginDescriptor, PluginRouteError, type RouteContext } from "emdash";
+import {
+	BATCH_INDEXES,
+	type BatchStore,
+	listBatches,
+	parseBatchInput,
+	saveBatch,
+} from "./batches.js";
 import { portableTextBlocks } from "./blocks.js";
+import { PLUGIN_ID } from "./id.js";
 import { transcriptText } from "./transcripts.js";
 
+export { BATCH_RETENTION_DAYS, type Batch, type BatchEntry } from "./batches.js";
 export { CHARACTER_CARD_BLOCK, COMIC_EMBED_BLOCK } from "./blocks.js";
+export { PLUGIN_ID } from "./id.js";
 export { isAnimatedImage, type MediaLike, originalMediaUrl } from "./media.js";
 export { MAX_TRANSCRIPT_LENGTH, transcriptText } from "./transcripts.js";
-
-export const PLUGIN_ID = "mm-comics";
 /** Kept in step with package.json (a test checks it). */
 export const VERSION = "0.0.0";
 const PACKAGE = "@matterandmotion/emdash-comics";
@@ -83,6 +91,12 @@ export function withTranscript(
 	return { ...content, [options.transcriptField]: text };
 }
 
+function batchStore(ctx: RouteContext): BatchStore {
+	const store = ctx.storage.batches;
+	if (!store) throw PluginRouteError.internal("The batches storage collection is missing");
+	return store as BatchStore;
+}
+
 /** Called by EmDash's native plugin loader. */
 export function createPlugin(options: ComicsOptions = {}) {
 	const settings = resolve(options);
@@ -90,6 +104,37 @@ export function createPlugin(options: ComicsOptions = {}) {
 		id: PLUGIN_ID,
 		version: VERSION,
 		capabilities: ["content:write"],
+		storage: {
+			// Bulk upload history (see batches.ts).
+			batches: { indexes: BATCH_INDEXES },
+		},
+		routes: {
+			/** Recent bulk uploads into a collection: GET ?collection=comics */
+			batches: {
+				permission: "content:create",
+				methods: ["GET"],
+				handler: async (ctx) => {
+					const input = (ctx.input ?? {}) as Record<string, unknown>;
+					const collection = typeof input.collection === "string" ? input.collection : "";
+					if (!collection) throw PluginRouteError.badRequest("collection is required");
+					return { batches: await listBatches(batchStore(ctx), collection) };
+				},
+			},
+			/** Records a bulk upload, or adds the comics it has created since. */
+			"save-batch": {
+				permission: "content:create",
+				methods: ["POST"],
+				handler: async (ctx) => {
+					if (!ctx.user) throw PluginRouteError.unauthorized();
+					const input = parseBatchInput(ctx.input);
+					if ("error" in input) throw PluginRouteError.badRequest(input.error);
+					const result = await saveBatch(batchStore(ctx), input, ctx.user);
+					if (!result.ok)
+						throw PluginRouteError.forbidden("This upload was started by someone else");
+					return { batch: result.batch };
+				},
+			},
+		},
 		hooks: {
 			"content:beforeSave": {
 				priority: 60,

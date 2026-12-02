@@ -12,6 +12,8 @@ export type GroupMode = "each" | "name" | "folder";
 export interface SourceFile {
 	name: string;
 	path?: string | undefined;
+	/** The file's fingerprint (see ../fingerprint.ts), once it's been read. */
+	hash?: string | undefined;
 }
 
 export interface FileGroup<F> {
@@ -267,6 +269,8 @@ export interface PlanOptions {
 	startNumber: number | null;
 	/** Every entry in the collection, by slug (drafts and scheduled ones too). */
 	existing: ReadonlyMap<string, ExistingEntry>;
+	/** The slugs of the entries (not trashed) whose pages came from each fingerprint. */
+	fingerprints?: ReadonlyMap<string, readonly string[]> | undefined;
 	publishing: Publishing;
 }
 
@@ -280,7 +284,7 @@ export interface RowOverride {
 export type RowState =
 	/** Will be created. */
 	| "new"
-	/** An entry with this slug exists already; skipped, so re-running a batch is safe. */
+	/** An entry with these images or this slug exists already; skipped, so re-running a batch is safe. */
 	| "exists"
 	/** Can't be created as it stands (no slug, or the same slug as an earlier row). */
 	| "conflict"
@@ -313,14 +317,36 @@ function defaultTitle(key: string, options: PlanOptions, number: number | null):
 }
 
 /**
+ * The entry holding the most of these files' images, by fingerprint, and how
+ * many of the files it holds. Null when none of them is in an entry.
+ */
+export function imageMatch(
+	files: readonly SourceFile[],
+	fingerprints: ReadonlyMap<string, readonly string[]>,
+): { slug: string; count: number } | null {
+	const counts = new Map<string, number>();
+	for (const file of files) {
+		if (!file.hash) continue;
+		for (const slug of new Set(fingerprints.get(file.hash))) {
+			counts.set(slug, (counts.get(slug) ?? 0) + 1);
+		}
+	}
+	let best: { slug: string; count: number } | null = null;
+	for (const [slug, count] of counts) if (!best || count > best.count) best = { slug, count };
+	return best;
+}
+
+/**
  * Turns file groups into the rows the page previews and then creates. Numbers
  * and release dates go to new rows only, in order, so re-running a batch after
  * a failure fills in what's missing without renumbering what's there.
  *
- * Duplicates are found by slug. With titles from file names, a re-run maps
- * each file to the same slug, so comics created the first time are skipped.
+ * Duplicates are found by their images first: a group whose images are all in
+ * one entry already is that entry, whatever its title or slug. Typing a slug
+ * for the row creates it anyway (with a warning). Then by slug, which also
+ * catches entries made before pages kept fingerprints.
  */
-export function planRows<F>(
+export function planRows<F extends SourceFile>(
 	groups: FileGroup<F>[],
 	options: PlanOptions,
 	overrides: ReadonlyMap<string, RowOverride> = new Map(),
@@ -335,13 +361,21 @@ export function planRows<F>(
 	const seen = new Map<string, number>();
 	const rows = groups.map((group, index): PlannedRow<F> => {
 		const override = overrides.get(group.key) ?? {};
+		const match = options.fingerprints ? imageMatch(group.files, options.fingerprints) : null;
+		const matched = match ? options.existing.get(match.slug) : undefined;
+		const sameImages =
+			match !== null &&
+			matched !== undefined &&
+			!matched.trashed &&
+			match.count === group.files.length &&
+			override.slug === undefined;
 		// Title and slug as if the row takes the next number.
 		const title = override.title ?? defaultTitle(group.key, options, next);
 		const row: PlannedRow<F> = {
 			key: group.key,
 			files: group.files,
 			title,
-			slug: slugify(override.slug ?? title),
+			slug: sameImages ? match.slug : slugify(override.slug ?? title),
 			slugEdited: override.slug !== undefined,
 			number: null,
 			releaseAt: null,
@@ -359,7 +393,7 @@ export function planRows<F>(
 			row.state = "exists";
 			row.existingId = existing.id;
 			row.number = existing.number ?? null;
-			row.note = "Already exists";
+			row.note = sameImages ? "Already uploaded (same images)" : "Already exists";
 		} else if (!row.slug) {
 			row.state = "conflict";
 			row.note = "Needs a slug";
@@ -370,11 +404,22 @@ export function planRows<F>(
 		if (row.slug && !seen.has(row.slug)) seen.set(row.slug, index);
 
 		if (row.state === "new") {
+			const warnings: string[] = [];
+			if (match && matched && !matched.trashed) {
+				const name = `“${matched.title || match.slug}”`;
+				const total = group.files.length;
+				warnings.push(
+					match.count === total
+						? `Same images as ${name}`
+						: `${match.count} of ${total} images are already in ${name}`,
+				);
+			}
 			if (next !== null) {
 				row.number = next;
-				if (usedNumbers.has(next)) row.note = `Number ${next} is already used`;
+				if (usedNumbers.has(next)) warnings.push(`Number ${next} is already used`);
 				next++;
 			}
+			if (warnings.length > 0) row.note = warnings.join(". ");
 		} else if (override.title === undefined) {
 			// Rows that won't be created don't take a number, so don't show one.
 			row.title = existing?.title || defaultTitle(group.key, options, row.number);

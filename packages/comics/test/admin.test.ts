@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { FINGERPRINT, fingerprint } from "../src/admin/fingerprint.js";
 import { previewUrl, readPages, toImageValue } from "../src/admin/media.js";
 import { planSegments, segmentFilename } from "../src/admin/segments.js";
 import { stringOption } from "../src/admin/types.js";
@@ -84,6 +85,20 @@ describe("image values", () => {
 			{ image: null, alt: "", transcript: "", hovertext: "h" },
 		]);
 		expect(readPages(undefined)).toEqual([]);
+		const hash = `sha1:${"a".repeat(40)}`;
+		expect(
+			readPages([
+				{ image: null, sourceHash: hash },
+				{ image: null, sourceHash: "md5:x" },
+			]).map((page) => page.sourceHash),
+		).toEqual([hash, undefined]);
+	});
+
+	it("fingerprints files like EmDash's media library", async () => {
+		expect(await fingerprint(new Blob(["abc"]))).toBe(
+			"sha1:a9993e364706816aba3e25717850c26c9cd0d89d",
+		);
+		expect(FINGERPRINT.test(await fingerprint(new Blob([])))).toBe(true);
 	});
 
 	it("reads widget options", () => {
