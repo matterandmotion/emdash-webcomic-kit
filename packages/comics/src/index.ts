@@ -16,7 +16,7 @@ export { PLUGIN_ID } from "./id.js";
 export { isAnimatedImage, type MediaLike, originalMediaUrl } from "./media.js";
 export { MAX_TRANSCRIPT_LENGTH, transcriptText } from "./transcripts.js";
 /** Kept in step with package.json by scripts/sync-versions.mjs (a test checks it). */
-export const VERSION = "0.1.0";
+export const VERSION = "0.1.1";
 const PACKAGE = "@matterandmotion/emdash-comics";
 
 export interface ComicsOptions {
