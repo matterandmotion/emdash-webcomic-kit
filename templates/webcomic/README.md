@@ -65,7 +65,7 @@ With the site running, `pnpm doctor` checks it's set up the way the kit expects,
 ## Builds
 
 - **Node:** `pnpm build` (SQLite and local media).
-- **Cloudflare Workers:** `pnpm build:cloudflare` (D1, R2, Worker Loader). Fill in `database_id` in `wrangler.jsonc` first.
+- **Cloudflare Workers:** `pnpm build:cloudflare` (D1, R2, Worker Loader). Fill in `database_id` in `wrangler.jsonc` first, and add your site's address to `vars` as `EMDASH_SITE_URL` (for example `https://mycomic.example`): EmDash only resizes images when it knows the address while building, and `astro.config.mjs` reads it from there. To build against another wrangler config, one per deployment for example, set `WRANGLER_CONFIG` to its path.
 
 Setup with **Include sample content** downloads the demo comic's images from this repository on GitHub, so the site needs internet access then. On Cloudflare they're stored in R2 like any upload.
 

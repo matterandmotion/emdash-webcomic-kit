@@ -36,7 +36,7 @@ Reads the site and reports each check as passed (âœ“), to look at (!), failed (â
 | Check | What it looks at |
 |---|---|
 | Project | The folder is an Astro project with EmDash 1.6.0 or later |
-| Cloudflare config | When there's a `wrangler.jsonc`: D1 bound as `DB` with a `database_id`, R2 bound as `MEDIA`, a cron trigger (for scheduled comics and queued emails), and `EMDASH_SITE_URL` (without it Cloudflare doesn't resize images) |
+| Cloudflare config | When there's a `wrangler.jsonc`: D1 bound as `DB` with a `database_id`, R2 bound as `MEDIA`, a cron trigger (for scheduled comics and queued emails), and `EMDASH_SITE_URL` (EmDash needs the site's address when the site is built, or Cloudflare doesn't resize images; the webcomic template reads it from `vars`) |
 | Site | It can reach the site and sign in, and as whom |
 | Plugins | `mm-comics` is active (required), and `mm-series` (recommended), `mm-notify` and `mm-engagement` |
 | Content model | The collections and fields the packages declare, including which must be indexed or searchable |

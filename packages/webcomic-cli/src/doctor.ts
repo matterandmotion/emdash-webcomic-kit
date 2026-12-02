@@ -104,7 +104,7 @@ function projectChecks(input: DoctorInput): Check[] {
 			);
 		if (!wrangler.vars.EMDASH_SITE_URL)
 			problems.push(
-				"EMDASH_SITE_URL isn't in vars. Without it Cloudflare serves images without resizing. Ignore this if it's set elsewhere.",
+				"EMDASH_SITE_URL isn't in vars. EmDash needs the site's address when the site is built, or Cloudflare serves images without resizing; the webcomic template reads it from vars. Ignore this if you set EMDASH_SITE_URL when running `astro build`.",
 			);
 		checks.push(
 			problems.length > 0

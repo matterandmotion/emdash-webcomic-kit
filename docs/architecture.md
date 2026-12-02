@@ -203,7 +203,7 @@ The `readerGuard()` check arrives with `emdash-readers` in phase 2.
 
 **Wiring**
 - `astro.config` has Cloudflare and Node variants and installs the shared plugins in-process (D6).
-- `EMDASH_SITE_URL` is set as a Worker var (and on Node). Without it, EmDash emits plain `<img>` tags with no transforms or `srcset` on Cloudflare (V3).
+- EmDash needs the site's address **when the site is built**: without it, it emits plain `<img>` tags with no transforms or `srcset` on Cloudflare (V3). A Worker var alone isn't enough, because the Cloudflare adapter loads `vars` after EmDash has read the address. So `astro.config` reads `EMDASH_SITE_URL` from the environment, else from the wrangler config's `vars` (with wrangler's `unstable_readConfig`, as the adapter does), and passes it to EmDash as `siteUrl`. `WRANGLER_CONFIG` picks another wrangler config, one per deployment. On Node, set `EMDASH_SITE_URL` when building. Checked on a Workers deploy: images got `srcset` and resized WebP, and GIF pages stayed untouched.
 - `readers({ purgeTargets: ["mm-payments", "mm-bookmarks", "mm-notify"] })`.
 - Admin white-labelling ("Comic Studio").
 - Route-cache rules. Listings and feeds use a short `maxAge` plus stale-while-revalidate.

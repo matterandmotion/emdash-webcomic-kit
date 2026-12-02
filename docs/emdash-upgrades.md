@@ -76,6 +76,15 @@ These also matter:
 - the token scopes in EmDash's `SCOPE_RULES` (`/_emdash/api/admin/*` and plugin routes need the `admin` scope);
 - the format of `emdash login`'s `~/.config/emdash/auth.json`, which the CLI reads.
 
+## 4. The site address at build time (template)
+
+**What we do.** EmDash only lets Astro resize its images when it knows the site's address while the site is built (`image.remotePatterns`). The Cloudflare adapter copies the wrangler config's `vars` into the build environment too late for that, so the template's `astro.config.mjs` reads `EMDASH_SITE_URL` from `vars` itself, with wrangler's `unstable_readConfig`, and passes it to EmDash as `siteUrl`.
+
+**Check on each update** (EmDash, `@astrojs/cloudflare` or wrangler):
+- Does EmDash read the address at run time now, or does the adapter load `vars` before integrations run? Then the template can drop `wranglerVar()`.
+- Does wrangler still export `unstable_readConfig` with the same arguments? A Cloudflare build fails if it doesn't.
+- After deploying, check that a comic page's `<img>` has a `srcset` pointing at `/_image`.
+
 ## Per-version notes
 
 ### 1.7.0 (released 2026-12-01, not adopted yet; the kit is on 1.6.0)

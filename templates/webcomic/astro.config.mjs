@@ -3,6 +3,8 @@
 // One codebase builds for both targets. Set EMDASH_TARGET=cloudflare to build for
 // Cloudflare Workers (D1, R2, Worker Loader); anything else builds for Node with
 // SQLite and local media.
+
+import { fileURLToPath } from "node:url";
 import react from "@astrojs/react";
 import comics from "@matterandmotion/emdash-comics";
 import engagement from "@matterandmotion/emdash-engagement";
@@ -18,14 +20,34 @@ const target = process.env.EMDASH_TARGET === "cloudflare" ? "cloudflare" : "node
 // EMDASH_DATA_DIR=.smoke to keep its data apart from your dev database.
 const dataDir = process.env.EMDASH_DATA_DIR ?? ".";
 
+/**
+ * A string from the wrangler config's `vars`. EmDash only resizes images when
+ * it knows the site's address while building (V3), and the Cloudflare adapter
+ * loads `vars` too late for that, so the address is read here.
+ */
+async function wranglerVar(configPath, name) {
+	const { unstable_readConfig } = await import("wrangler");
+	const path = fileURLToPath(new URL(configPath ?? "./wrangler.jsonc", import.meta.url));
+	const config = unstable_readConfig(
+		{ config: path, env: process.env.CLOUDFLARE_ENV },
+		{ hideWarnings: true },
+	);
+	const value = config.vars?.[name];
+	return typeof value === "string" && value ? value : undefined;
+}
+
 async function platform() {
 	if (target === "cloudflare") {
 		const { default: cloudflare } = await import("@astrojs/cloudflare");
 		const { d1, r2 } = await import("@emdash-cms/cloudflare");
+		// WRANGLER_CONFIG builds against another wrangler config than
+		// ./wrangler.jsonc, for example one per deployment.
+		const configPath = process.env.WRANGLER_CONFIG;
 		return {
-			adapter: cloudflare(),
+			adapter: cloudflare(configPath ? { configPath } : {}),
 			database: d1({ binding: "DB", session: "auto", coalesce: true }),
 			storage: r2({ binding: "MEDIA" }),
+			siteUrl: process.env.EMDASH_SITE_URL ?? (await wranglerVar(configPath, "EMDASH_SITE_URL")),
 		};
 	}
 	const { default: node } = await import("@astrojs/node");
@@ -37,7 +59,7 @@ async function platform() {
 	};
 }
 
-const { adapter, database, storage } = await platform();
+const { adapter, database, storage, siteUrl } = await platform();
 
 export default defineConfig({
 	output: "server",
@@ -61,7 +83,12 @@ export default defineConfig({
 	// `emdash-webcomic migrate` fills in the settings these plugins need.
 	integrations: [
 		react(),
-		emdash({ database, storage, plugins: [comics(), series, notify, engagement] }),
+		emdash({
+			database,
+			storage,
+			...(siteUrl ? { siteUrl } : {}),
+			plugins: [comics(), series, notify, engagement],
+		}),
 	],
 	devToolbar: { enabled: false },
 });
