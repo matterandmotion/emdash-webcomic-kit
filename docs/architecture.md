@@ -166,7 +166,7 @@ The `readerGuard()` check arrives with `emdash-readers` in phase 2.
 
 ### 3.3 `templates/webcomic` (starter template)
 
-**Status (phase 1):** the template installs `emdash-series`, `emdash-notify` and `emdash-engagement` (0.1.0, from npm) alongside `emdash-comics`, and builds its feeds with `emdash-feeds`. Built so far:
+**Status (phase 1):** the template installs `emdash-series`, `emdash-notify` and `emdash-engagement` (from npm) alongside `emdash-comics`, and builds its feeds with `emdash-feeds`. Built so far:
 - navigation and series listings through the `emdash-series` helpers, with cache hints;
 - structured data on comic pages (`ComicIssue` in a `ComicSeries` once `migrate` sets the profile);
 - likes and view counts;
@@ -379,10 +379,12 @@ The phases are ordered by dependency rather than by calendar. One date shapes th
 | Phase | This repo | From `emdash-plugins` | Done when |
 |---|---|---|---|
 | **0. Foundations** | Repo, CI, a bare template on Node and Workers Paid, `readerGuard()` wiring, the demo comic, the template leak-suite harness, V3 | Toolkit, fixture site, preview releases, spikes | The template deploys on both targets and content contract v0 is frozen |
-| **1. Read comics** (Toocheke free parity) | `emdash-comics` (widgets, components, bulk upload with plain scheduling), template pages, CLI `doctor`/`migrate`/`import` (WXR + Tapas, with comments) | `emdash-series`, `emdash-feeds`, `emdash-notify`, `emdash-engagement` | A real comic migrated from WordPress or Tapas runs on Cloudflare, with email updates |
-| **2. Support the creator** (Premium parity) | Early-access route and pages, support and account pages, bulk upload with slots and early access | `emdash-readers`, `emdash-bookmarks`, `emdash-releases`, `emdash-payments` | Early access works end to end with Stripe and Patreon on Cloudflare, and the leak suite passes |
-| **3. Reach and polish** | More importers (Webcomic, Webtoon, ComicFury, Manga+Press, ComicControl, Grawlix), accessibility audit, template i18n | `emdash-syndicate`, `emdash-transcripts`, funnel, protected media if needed, storefront | A documented, audited 1.0 |
+| **1. Read comics** (Toocheke free parity). **Done, 4 December 2026.** | `emdash-comics` (widgets, components, bulk upload with plain scheduling), template pages, CLI `doctor`/`migrate`/`import` (WXR + Tapas, with comments) | `emdash-series`, `emdash-feeds`, `emdash-notify`, `emdash-engagement` | The template runs on Cloudflare with the demo comic, and email updates reach subscribers |
+| **2. Support the creator** (Premium parity). **Next.** | Early-access route and pages, support and account pages, bulk upload with slots and early access | `emdash-readers`, `emdash-bookmarks`, `emdash-releases`, `emdash-payments` | Early access works end to end with Stripe and Patreon on Cloudflare, and the leak suite passes |
+| **3. Reach and polish** | More importers (Webcomic, Webtoon, ComicFury, Manga+Press, ComicControl, Grawlix), accessibility audit, template i18n | `emdash-syndicate`, `emdash-transcripts`, funnel, protected media if needed, storefront | A documented, audited 1.0, and a real comic migrated from WordPress or Tapas runs on Cloudflare |
 | **4. Beyond** | — | `emdash-activitypub` | — |
+
+**Phase 1** closed with the demo comic on Cloudflare: new comics reached subscribers by email (through SMTP), and feeds, likes, views and comments worked. A real comic migration moved to phase 3, because it needs a creator's WordPress or Tapas site, or a test WordPress site built for it. The importers are built and tested against sample exports, and may change to fit what later phases add.
 
 ---
 
