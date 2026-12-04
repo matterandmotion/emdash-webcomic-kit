@@ -38,8 +38,9 @@ Reads the site and reports each check as passed (âœ“), to look at (!), failed (â
 | Project | The folder is an Astro project with EmDash 1.6.0 or later |
 | Cloudflare config | When there's a `wrangler.jsonc`: D1 bound as `DB` with a `database_id`, R2 bound as `MEDIA`, a cron trigger (for scheduled comics and queued emails), and `EMDASH_SITE_URL` (EmDash needs the site's address when the site is built, or Cloudflare doesn't resize images; the webcomic template reads it from `vars`) |
 | Site | It can reach the site and sign in, and as whom |
-| Plugins | `mm-comics` is active (required), and `mm-series` (recommended), `mm-notify` and `mm-engagement` |
+| Plugins | `mm-comics` is active (required), and `mm-series` (recommended), `mm-notify`, `mm-engagement` and `mm-releases` |
 | Content model | The collections and fields the packages declare, including which must be indexed or searchable |
+| Release fields | When `emdash-releases` is installed: its release profile, on comics (`early_access_at`, `access_tier`, `members_only`) and on series (`early_access_days`, `early_access_tier`, `release_schedule`, `on_hiatus`, `hiatus_until`, `hiatus_note`) |
 | Taxonomies | Characters, locations, comic tags and content warnings exist and apply to comics |
 | Plugin settings | The settings `migrate` would set (below) |
 | Series addresses | No series has the same slug as one of the site's own top-level pages (series live at `/<series>`) |
@@ -67,7 +68,7 @@ Make these 3 changes to http://localhost:4321? [y/N]
 
 What it changes:
 
-- **Content model.** The collections and fields declared by `@matterandmotion/emdash-comics/profile` and `@matterandmotion/emdash-series/profile`: it creates missing collections and fields, and makes fields indexed or searchable where the packages need it. A field of the wrong type is reported and left for you to fix in the admin.
+- **Content model.** The collections and fields declared by `@matterandmotion/emdash-comics/profile` and `@matterandmotion/emdash-series/profile`, and, when the site installs `emdash-releases`, its release profile: it creates missing collections and fields, and makes fields indexed or searchable where the packages need it. A field of the wrong type is reported and left for you to fix in the admin.
 - **Taxonomies.** Creates the comic taxonomies, or adds comics to an existing one.
 - **Plugin settings**, for installed plugins only. A setting is filled in only when it's still at its default, so your own choices are kept:
   - `mm-series`: structured data as ComicSeries and ComicIssue (`schemaProfile`), the series collection, and `reservedSlugs`, to which it adds every top-level path the site serves (from `src/pages` and `public`, plus `_emdash`) so a series can't take one.

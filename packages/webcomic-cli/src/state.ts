@@ -1,4 +1,5 @@
 import { type Change, type Conflict, planSchema, planSettings, planTaxonomies } from "./plan.js";
+import { RELEASES_PLUGIN_ID } from "./releases.js";
 import {
 	DEFAULT_KIT,
 	desiredSchema,
@@ -88,6 +89,8 @@ export async function readSiteState(
 }
 
 export interface SitePlan {
+	/** Whether the site installs emdash-releases, so the release profile is planned too. */
+	releases: boolean;
 	schema: Part<{ changes: Change[]; conflicts: Conflict[] }>;
 	taxonomies: Part<Change[]>;
 	settings: Map<string, Part<Change[]>>;
@@ -98,8 +101,12 @@ export function planSite(
 	routes: readonly string[],
 	kit: KitOptions = DEFAULT_KIT,
 ): SitePlan {
+	// Installed is enough: a disabled plugin still needs its fields once it's enabled.
+	const releases =
+		state.plugins.ok && state.plugins.value.some((plugin) => plugin.id === RELEASES_PLUGIN_ID);
+	const desired = desiredSchema(kit, { releases });
 	const schema: SitePlan["schema"] = state.collections.ok
-		? { ok: true, value: planSchema(desiredSchema(kit), [...state.collections.value.values()]) }
+		? { ok: true, value: planSchema(desired, [...state.collections.value.values()]) }
 		: state.collections;
 	const taxonomies: SitePlan["taxonomies"] = state.taxonomies.ok
 		? { ok: true, value: planTaxonomies(desiredTaxonomies(kit), state.taxonomies.value) }
@@ -112,7 +119,7 @@ export function planSite(
 			current.ok ? { ok: true, value: planSettings(rules, plugin, current.value) } : current,
 		);
 	}
-	return { schema, taxonomies, settings };
+	return { releases, schema, taxonomies, settings };
 }
 
 /** The kit plugins installed and active on the site. */

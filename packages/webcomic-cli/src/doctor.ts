@@ -1,7 +1,8 @@
 import type { Connection } from "./connection.js";
 import type { Database } from "./database.js";
-import { type Change, describeChange } from "./plan.js";
+import { type Change, type Conflict, describeChange } from "./plan.js";
 import { compareVersions, type WranglerConfig } from "./project.js";
+import { isReleaseField, RELEASE_INSTALLMENT_FIELDS, RELEASE_SERIES_FIELDS } from "./releases.js";
 import { DEFAULT_KIT, KIT_PLUGINS, type KitOptions, navigationIndex } from "./requirements.js";
 import { ADMIN_ROLE, type Site } from "./site.js";
 import { activePlugins, explain, planSite, readSiteState, type SiteState } from "./state.js";
@@ -150,6 +151,26 @@ function changesCheck(
 	return check(id, title, "warn", changes.value.map(describeChange), MIGRATE_FIX);
 }
 
+function schemaCheck(
+	id: string,
+	title: string,
+	changes: Change[],
+	conflicts: readonly Conflict[],
+): Check {
+	const result = changesCheck(id, title, { ok: true, value: changes });
+	if (conflicts.length > 0) {
+		result.status = "fail";
+		result.details.push(
+			...conflicts.map(
+				(conflict) => `${conflict.collection}.${conflict.field} ${conflict.reason}.`,
+			),
+		);
+		result.fix =
+			"Fix the conflicting fields by hand in the admin, then run `emdash-webcomic migrate`.";
+	}
+	return result;
+}
+
 async function seriesSlugCheck(
 	site: Site,
 	routes: readonly string[],
@@ -246,20 +267,44 @@ export async function runDoctor(input: DoctorInput): Promise<Check[]> {
 	const plan = planSite(state, input.routes, kit);
 	if (!plan.schema.ok) {
 		checks.push(check("schema", "Content model", "skip", [plan.schema.error]));
-	} else {
-		const { changes, conflicts } = plan.schema.value;
-		const result = changesCheck("schema", "Content model", { ok: true, value: changes });
-		if (conflicts.length > 0) {
-			result.status = "fail";
-			result.details.push(
-				...conflicts.map(
-					(conflict) => `${conflict.collection}.${conflict.field} ${conflict.reason}.`,
-				),
-			);
-			result.fix =
-				"Fix the conflicting fields by hand in the admin, then run `emdash-webcomic migrate`.";
+		if (plan.releases) {
+			checks.push(check("release-fields", "Release fields", "skip", [plan.schema.error]));
 		}
-		checks.push(result);
+	} else {
+		// The release profile's fields get a check of their own, so a site that
+		// adds emdash-releases sees what it needs.
+		const { changes, conflicts } = plan.schema.value;
+		const isRelease = (collection: string, field: string) =>
+			plan.releases && isReleaseField(kit, collection, field);
+		const releaseChange = (change: Change) =>
+			(change.kind === "add-field" && isRelease(change.collection, change.field.slug)) ||
+			(change.kind === "update-field" && isRelease(change.collection, change.field));
+		const releaseConflict = (conflict: Conflict) => isRelease(conflict.collection, conflict.field);
+		checks.push(
+			schemaCheck(
+				"schema",
+				"Content model",
+				changes.filter((change) => !releaseChange(change)),
+				conflicts.filter((conflict) => !releaseConflict(conflict)),
+			),
+		);
+		if (plan.releases) {
+			const result = schemaCheck(
+				"release-fields",
+				"Release fields",
+				changes.filter(releaseChange),
+				conflicts.filter(releaseConflict),
+			);
+			if (result.status === "ok") {
+				const names = (fields: ReadonlyArray<{ slug: string }>) =>
+					fields.map((field) => field.slug).join(", ");
+				result.details.push(
+					`${kit.collection}: ${names(RELEASE_INSTALLMENT_FIELDS)}`,
+					`${kit.seriesCollection}: ${names(RELEASE_SERIES_FIELDS)}`,
+				);
+			}
+			checks.push(result);
+		}
 	}
 	checks.push(changesCheck("taxonomies", "Taxonomies", plan.taxonomies));
 

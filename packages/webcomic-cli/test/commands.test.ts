@@ -193,6 +193,92 @@ describe("migrate", () => {
 	});
 });
 
+describe("with emdash-releases installed", () => {
+	function dropReleaseFields(site: ReturnType<typeof createFakeSite>) {
+		const comics = site.collections.get("comics");
+		const series = site.collections.get("series");
+		if (!comics || !series) throw new Error("no comics or series");
+		comics.fields = comics.fields.filter((field) => field.slug !== "early_access_at");
+		series.fields = series.fields.filter(
+			(field) => !["release_schedule", "hiatus_until"].includes(field.slug),
+		);
+	}
+
+	it("doctor lists the release fields, and passes a freshly seeded site", async () => {
+		const site = createFakeSite({ plugins: ["mm-comics", "mm-series", "mm-releases"] });
+		const { stdout } = await run(["doctor", "--json"], site);
+		const { checks } = JSON.parse(stdout) as {
+			checks: Array<{ id: string; status: string; details: string[] }>;
+		};
+		const release = checks.find((check) => check.id === "release-fields");
+		expect(release).toMatchObject({ status: "ok" });
+		expect(release?.details).toEqual([
+			"comics: early_access_at, access_tier, members_only",
+			"series: early_access_days, early_access_tier, release_schedule, on_hiatus, hiatus_until, hiatus_note",
+		]);
+		expect(checks.find((check) => check.id === "plugins")?.details).toContain(
+			"mm-releases: active",
+		);
+	});
+
+	it("doctor reports missing release fields apart from the rest of the content model", async () => {
+		const site = createFakeSite({ plugins: ["mm-comics", "mm-series", "mm-releases"] });
+		dropReleaseFields(site);
+		const { stdout } = await run(["doctor", "--json"], site);
+		const { checks } = JSON.parse(stdout) as {
+			checks: Array<{ id: string; status: string; details: string[]; fix?: string }>;
+		};
+		expect(checks.find((check) => check.id === "schema")?.status).toBe("ok");
+		expect(checks.find((check) => check.id === "release-fields")).toEqual({
+			id: "release-fields",
+			title: "Release fields",
+			status: "warn",
+			details: [
+				"Add comics.early_access_at (datetime, indexed)",
+				"Add series.release_schedule (string)",
+				"Add series.hiatus_until (datetime)",
+			],
+			fix: "Run `emdash-webcomic migrate`.",
+		});
+	});
+
+	it("doctor leaves the release fields out when emdash-releases isn't installed", async () => {
+		const site = createFakeSite({ plugins: ["mm-comics", "mm-series"] });
+		dropReleaseFields(site);
+		const { stdout } = await run(["doctor", "--json"], site);
+		const { checks } = JSON.parse(stdout) as { checks: Array<{ id: string; status: string }> };
+		expect(checks.map((check) => check.id)).not.toContain("release-fields");
+		expect(checks.find((check) => check.id === "schema")?.status).toBe("ok");
+	});
+
+	it("migrate adds the release fields, after a dry run that changes nothing", async () => {
+		const site = createFakeSite({ plugins: ["mm-comics", "mm-series", "mm-releases"] });
+		dropReleaseFields(site);
+		const dry = await run(["migrate", "--dry-run"], site);
+		expect(dry.code).toBe(0);
+		expect(dry.stdout).toContain("1. Add comics.early_access_at (datetime, indexed)");
+		expect(dry.stdout).toContain("2. Add series.release_schedule (string)");
+		expect(dry.stdout).toContain("3. Add series.hiatus_until (datetime)");
+		expect(site.log.every((entry) => entry.startsWith("GET "))).toBe(true);
+
+		const applied = await run(["migrate", "--yes"], site);
+		expect(applied.code).toBe(0);
+		expect(site.collections.get("comics")?.fields.at(-1)).toMatchObject({
+			slug: "early_access_at",
+			type: "datetime",
+			indexed: true,
+		});
+		expect(site.collections.get("series")?.fields.map((field) => field.slug)).toEqual(
+			expect.arrayContaining(["release_schedule", "hiatus_until"]),
+		);
+		const again = await run(["doctor", "--json"], site);
+		const { checks } = JSON.parse(again.stdout) as {
+			checks: Array<{ id: string; status: string }>;
+		};
+		expect(checks.find((check) => check.id === "release-fields")?.status).toBe("ok");
+	});
+});
+
 describe("the API client", () => {
 	it("signs in through the dev bypass and sends the session cookie", async () => {
 		const requests: Array<{ url: string; cookie: string | null }> = [];

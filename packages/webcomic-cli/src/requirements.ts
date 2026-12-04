@@ -4,6 +4,7 @@ import {
 	mergeDefinitions,
 } from "@matterandmotion/emdash-plugin-toolkit";
 import { navigationIndexSql, serialProfile } from "@matterandmotion/emdash-series/profile";
+import { RELEASES_PLUGIN_ID, releaseDefinitions } from "./releases.js";
 
 /**
  * What a webcomic site built on the kit needs: the content model the
@@ -26,8 +27,17 @@ export const DEFAULT_KIT: Readonly<KitOptions> = Object.freeze({
 	castCollection: "cast",
 });
 
+/** Optional packages whose profiles apply only when the site installs them. */
+export interface KitFeatures {
+	/** `emdash-releases` is installed: add the release profile. */
+	releases?: boolean;
+}
+
 /** The collections and fields the kit's packages need, merged. */
-export function desiredSchema(options: KitOptions = DEFAULT_KIT): CollectionDefinition[] {
+export function desiredSchema(
+	options: KitOptions = DEFAULT_KIT,
+	features: KitFeatures = {},
+): CollectionDefinition[] {
 	// The comic profile goes first so its editor widgets win the merge. Both
 	// profiles only use EmDash field types, which the toolkit's type spells out.
 	const comic = comicProfile(options) as unknown as CollectionDefinition[];
@@ -36,7 +46,8 @@ export function desiredSchema(options: KitOptions = DEFAULT_KIT): CollectionDefi
 		seriesCollection: options.seriesCollection,
 		chaptersCollection: options.chaptersCollection,
 	}) as unknown as CollectionDefinition[];
-	return mergeDefinitions([...comic, ...serial]);
+	const release = features.releases ? releaseDefinitions(options) : [];
+	return mergeDefinitions([...comic, ...serial, ...release]);
 }
 
 export function desiredTaxonomies(options: KitOptions = DEFAULT_KIT) {
@@ -83,6 +94,12 @@ export const KIT_PLUGINS: readonly KitPlugin[] = [
 		package: "@matterandmotion/emdash-engagement",
 		need: "optional",
 		purpose: "likes, views and popular comics",
+	},
+	{
+		id: RELEASES_PLUGIN_ID,
+		package: "@matterandmotion/emdash-releases",
+		need: "optional",
+		purpose: "release schedules, early access, and release slots for bulk uploads",
 	},
 ];
 
