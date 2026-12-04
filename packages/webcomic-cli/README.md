@@ -36,14 +36,17 @@ Reads the site and reports each check as passed (âœ“), to look at (!), failed (â
 | Check | What it looks at |
 |---|---|
 | Project | The folder is an Astro project with EmDash 1.6.0 or later |
+| Reader guard | When the project installs `emdash-readers`: `src/middleware.ts` imports `readerGuard` from `@matterandmotion/emdash-readers/middleware` and calls it. Without it, reader accounts (Subscribers) can list the whole media library, images of unreleased comics included, so this check fails |
 | Cloudflare config | When there's a `wrangler.jsonc`: D1 bound as `DB` with a `database_id`, R2 bound as `MEDIA`, a cron trigger (for scheduled comics and queued emails), and `EMDASH_SITE_URL` (EmDash needs the site's address when the site is built, or Cloudflare doesn't resize images; the webcomic template reads it from `vars`) |
 | Site | It can reach the site and sign in, and as whom |
-| Plugins | `mm-comics` is active (required), and `mm-series` (recommended), `mm-notify`, `mm-engagement` and `mm-releases` |
+| Plugins | `mm-comics` is active (required), and `mm-series` (recommended), `mm-notify`, `mm-engagement`, `mm-releases`, `mm-payments`, `mm-readers` and `mm-bookmarks` |
 | Content model | The collections and fields the packages declare, including which must be indexed or searchable |
 | Release fields | When `emdash-releases` is installed: its release profile, on comics (`early_access_at`, `access_tier`, `members_only`) and on series (`early_access_days`, `early_access_tier`, `release_schedule`, `on_hiatus`, `hiatus_until`, `hiatus_note`) |
 | Taxonomies | Characters, locations, comic tags and content warnings exist and apply to comics |
 | Plugin settings | The settings `migrate` would set (below) |
-| Series addresses | No series has the same slug as one of the site's own top-level pages (series live at `/<series>`) |
+| Reader sign-in | When `emdash-readers` is installed: its sign-in provider is registered (`authProviders`), and the site can send email, which sign-in links need |
+| Early access | When `emdash-releases` or `emdash-payments` is installed: both are, with `emdash-readers`, since readers sign in and payments decides who reads early; every tier a series' early access asks for (`early_access_tier`, or releases' `defaultTier`) exists in payments; and the setup problems payments lists for an administrator, such as a missing key or a tier nobody can get yet. It never reads a key |
+| Series addresses | No series has the same slug as one of the site's own top-level pages, or a page a plugin adds (series live at `/<series>`) |
 | Navigation index | The composite index behind first/previous/next/latest links |
 
 It exits with 1 when a check fails.
@@ -71,8 +74,10 @@ What it changes:
 - **Content model.** The collections and fields declared by `@matterandmotion/emdash-comics/profile` and `@matterandmotion/emdash-series/profile`, and, when the site installs `emdash-releases`, its release profile: it creates missing collections and fields, and makes fields indexed or searchable where the packages need it. A field of the wrong type is reported and left for you to fix in the admin.
 - **Taxonomies.** Creates the comic taxonomies, or adds comics to an existing one.
 - **Plugin settings**, for installed plugins only. A setting is filled in only when it's still at its default, so your own choices are kept:
-  - `mm-series`: structured data as ComicSeries and ComicIssue (`schemaProfile`), the series collection, and `reservedSlugs`, to which it adds every top-level path the site serves (from `src/pages` and `public`, plus `_emdash`) so a series can't take one.
+  - `mm-series`: structured data as ComicSeries and ComicIssue (`schemaProfile`), the series collection, and `reservedSlugs`, to which it adds every top-level path the site serves (from `src/pages` and `public`, plus `_emdash`) and the ones its plugins add (`account`, `sign-in` and `sign-out` with `emdash-readers`, `early` with `emdash-releases`), so a series can't take one.
   - `mm-notify`: announce new comics (`collections`).
+  - `mm-releases`: the series collection (`seriesCollection`).
+- **Supporter tiers.** When the site installs `emdash-payments` and `emdash-releases`, it creates each tier that a series' early access asks for (the template's seed asks for `supporter`) and payments doesn't have yet, with rank 1 and no price. Nobody can get it until you add its Stripe price or Patreon tier in payments, but early access then works without renaming anything.
 - **Navigation index.** EmDash indexes fields one at a time, which can't answer "the next comic in this series" without scanning. This index on `(series, number, id)` does. EmDash's API has no way to create it, so the CLI writes it to the database directly:
   - **Node:** the site's SQLite file, `$EMDASH_DATA_DIR/data.db` by default for a local site, or `--database <file>`.
   - **Cloudflare:** the D1 database bound as `DB` in `wrangler.jsonc`, through the project's `wrangler` (`wrangler d1 execute --remote`), or `--d1 <name>`. Add `--local` for wrangler's local copy.

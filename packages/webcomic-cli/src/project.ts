@@ -183,3 +183,84 @@ export function topLevelRoutes(root: string): string[] {
 	}
 	return [...routes].map((route) => route.toLowerCase()).sort();
 }
+
+/** Whether the project's package.json lists `name` as a dependency of any kind. */
+export function projectDependsOn(root: string, name: string): boolean {
+	try {
+		const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as Record<
+			string,
+			unknown
+		>;
+		return ["dependencies", "devDependencies", "optionalDependencies"].some((key) => {
+			const deps = manifest[key];
+			return Boolean(deps && typeof deps === "object" && name in deps);
+		});
+	} catch {
+		return false;
+	}
+}
+
+const MIDDLEWARE_FILES = [
+	"src/middleware.ts",
+	"src/middleware.mts",
+	"src/middleware.js",
+	"src/middleware.mjs",
+	"src/middleware/index.ts",
+	"src/middleware/index.js",
+];
+
+/** The site's Astro middleware (`src/middleware.*`), or null when it has none. */
+export function readMiddleware(root: string): { path: string; source: string } | null {
+	for (const name of MIDDLEWARE_FILES) {
+		const path = join(root, name);
+		if (existsSync(path)) return { path, source: readFileSync(path, "utf8") };
+	}
+	return null;
+}
+
+/** JavaScript or TypeScript without its comments (strings and templates kept as they are). */
+export function stripCodeComments(source: string): string {
+	let out = "";
+	let quote: string | null = null;
+	for (let i = 0; i < source.length; i++) {
+		const char = source[i] as string;
+		const next = source[i + 1];
+		if (quote) {
+			out += char;
+			if (char === "\\") {
+				out += next ?? "";
+				i++;
+			} else if (char === quote) {
+				quote = null;
+			}
+			continue;
+		}
+		if (char === '"' || char === "'" || char === "`") {
+			quote = char;
+			out += char;
+		} else if (char === "/" && next === "/") {
+			while (i < source.length && source[i] !== "\n") i++;
+			out += "\n";
+		} else if (char === "/" && next === "*") {
+			i += 2;
+			while (i < source.length && !(source[i] === "*" && source[i + 1] === "/")) i++;
+			i++;
+		} else {
+			out += char;
+		}
+	}
+	return out;
+}
+
+/**
+ * Whether middleware source imports `readerGuard` from emdash-readers and
+ * calls it. Comments don't count.
+ */
+export function callsReaderGuard(source: string, readersPackage: string): boolean {
+	const code = stripCodeComments(source);
+	const escaped = readersPackage.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+	const imported = new RegExp(
+		`import\\s*\\{[^}]*\\breaderGuard\\b[^}]*\\}\\s*from\\s*["']${escaped}/middleware["']`,
+	).test(code);
+	return imported && /\breaderGuard\s*\(/.test(code);
+}

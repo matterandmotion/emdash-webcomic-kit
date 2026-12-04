@@ -1,8 +1,10 @@
 import type { Database } from "./database.js";
 import type { Change, Conflict } from "./plan.js";
+import { RELEASES_PLUGIN_ID } from "./releases.js";
 import { DEFAULT_KIT, type KitOptions, navigationIndex } from "./requirements.js";
 import { ADMIN_ROLE, type Site, type SiteUser } from "./site.js";
-import { explain, planSite, readSiteState } from "./state.js";
+import { explain, installedPlugins, planSite, readSiteState } from "./state.js";
+import { createTier, planTiers, readSupporterState } from "./supporters.js";
 
 /**
  * `migrate`: brings a site's content model, taxonomies, plugin settings and
@@ -58,6 +60,22 @@ export async function planMigrate(input: MigrateInput): Promise<MigratePlan> {
 	}
 	if (!state.plugins.ok) skipped.push(`Plugin settings: ${state.plugins.error}`);
 
+	// Supporter tiers that early access names but emdash-payments doesn't have.
+	const releasesSettings = state.settings.get(RELEASES_PLUGIN_ID);
+	const supporters = await readSupporterState(
+		input.site,
+		installedPlugins(state),
+		kit,
+		releasesSettings?.ok ? releasesSettings.value : undefined,
+		{ checks: false },
+	);
+	changes.push(...planTiers(supporters));
+	if (supporters.tiers && !supporters.tiers.ok) {
+		skipped.push(`Supporter tiers: ${supporters.tiers.error}`);
+	} else if (supporters.wanted && !supporters.wanted.ok) {
+		skipped.push(`Supporter tiers: ${supporters.wanted.error}`);
+	}
+
 	const index = navigationIndex(kit);
 	if ("reason" in input.database) {
 		manual.push(`Create the navigation index yourself (${input.database.reason}):\n${index.sql};`);
@@ -101,6 +119,8 @@ async function applyChange(site: Site, database: Database | null, change: Change
 		case "create-index":
 			if (!database) throw new Error("No database to create the index in.");
 			return database.execute(change.sql);
+		case "create-tier":
+			return createTier(site, change);
 	}
 }
 

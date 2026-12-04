@@ -1,11 +1,36 @@
 import type { Connection } from "./connection.js";
 import type { Database } from "./database.js";
 import { type Change, type Conflict, describeChange } from "./plan.js";
-import { compareVersions, type WranglerConfig } from "./project.js";
-import { isReleaseField, RELEASE_INSTALLMENT_FIELDS, RELEASE_SERIES_FIELDS } from "./releases.js";
-import { DEFAULT_KIT, KIT_PLUGINS, type KitOptions, navigationIndex } from "./requirements.js";
+import {
+	callsReaderGuard,
+	compareVersions,
+	projectDependsOn,
+	readMiddleware,
+	type WranglerConfig,
+} from "./project.js";
+import {
+	isReleaseField,
+	RELEASE_INSTALLMENT_FIELDS,
+	RELEASE_SERIES_FIELDS,
+	RELEASES_PLUGIN_ID,
+} from "./releases.js";
+import {
+	DEFAULT_KIT,
+	KIT_PLUGINS,
+	type KitOptions,
+	navigationIndex,
+	READERS_PACKAGE,
+} from "./requirements.js";
 import { ADMIN_ROLE, type Site } from "./site.js";
-import { activePlugins, explain, planSite, readSiteState, type SiteState } from "./state.js";
+import {
+	activePlugins,
+	explain,
+	installedPlugins,
+	planSite,
+	readSiteState,
+	type SiteState,
+} from "./state.js";
+import { planTiers, readSupporterState, type SupporterState } from "./supporters.js";
 
 /**
  * `doctor`: checks that a webcomic site is set up the way the kit expects. It
@@ -85,6 +110,8 @@ function projectChecks(input: DoctorInput): Check[] {
 	} else {
 		checks.push(check("project", "Project", "ok", [`${input.root}, EmDash ${version}`]));
 	}
+	const guard = readerGuardCheck(input.root);
+	if (guard) checks.push(guard);
 
 	const wrangler = input.wrangler;
 	if (wrangler && "unreadable" in wrangler) {
@@ -114,6 +141,41 @@ function projectChecks(input: DoctorInput): Check[] {
 		);
 	}
 	return checks;
+}
+
+/**
+ * With emdash-readers, the site's middleware must call `readerGuard()`:
+ * Subscribers hold `media:read`, so without it any reader can list the whole
+ * media library, images of comics that aren't out yet included.
+ */
+function readerGuardCheck(root: string): Check | null {
+	if (!projectDependsOn(root, READERS_PACKAGE)) return null;
+	const title = "Reader guard";
+	const fix = `Call readerGuard() from "${READERS_PACKAGE}/middleware" in src/middleware.ts (export const onRequest = sequence(readerGuard(), …)).`;
+	const middleware = readMiddleware(root);
+	if (!middleware) {
+		return check(
+			"reader-guard",
+			title,
+			"fail",
+			[
+				"emdash-readers is installed but the site has no src/middleware.ts, so reader accounts can list every image in the media library, unreleased comics included.",
+			],
+			fix,
+		);
+	}
+	if (!callsReaderGuard(middleware.source, READERS_PACKAGE)) {
+		return check(
+			"reader-guard",
+			title,
+			"fail",
+			[
+				`${middleware.path} doesn't call readerGuard(), so reader accounts can list every image in the media library, unreleased comics included, and open the admin.`,
+			],
+			fix,
+		);
+	}
+	return check("reader-guard", title, "ok", [`${middleware.path} calls readerGuard()`]);
 }
 
 function pluginCheck(state: SiteState): Check {
@@ -169,6 +231,109 @@ function schemaCheck(
 			"Fix the conflicting fields by hand in the admin, then run `emdash-webcomic migrate`.";
 	}
 	return result;
+}
+
+/** Reader sign-in (emdash-readers): the provider is registered and the site can send email. */
+function readerSignInCheck(supporters: SupporterState): Check | null {
+	if (!supporters.readers) return null;
+	const title = "Reader sign-in";
+	const details: string[] = [];
+	let status: CheckStatus = "ok";
+	let fix: string | undefined;
+	const provider = supporters.readerProvider;
+	if (provider && !provider.ok) {
+		details.push(`Couldn't read the sign-in providers: ${provider.error}`);
+		status = "skip";
+	} else if (provider?.ok && !provider.value) {
+		details.push(
+			"mm-readers is installed, but its sign-in provider isn't, so readers can't sign in.",
+		);
+		status = "fail";
+		fix =
+			"In astro.config, pass reader.authProvider to emdash({ authProviders }) and add reader.integration (see the emdash-readers README).";
+	} else {
+		details.push("The readers sign-in provider is registered.");
+	}
+	const email = supporters.emailAvailable;
+	if (email && !email.ok) {
+		details.push(`Couldn't check the site's email: ${email.error}`);
+	} else if (email?.ok && !email.value) {
+		details.push(
+			"The site can't send email yet, so sign-in links can't go out. Set up email in the admin (Settings → Email, such as SMTP).",
+		);
+		if (status === "ok" || status === "skip") {
+			status = "warn";
+			fix = "Set up the site's email: Settings → Email in the admin.";
+		}
+	} else if (email?.ok) {
+		details.push("The site can send email.");
+	}
+	return check("reader-sign-in", title, status, details, fix);
+}
+
+/**
+ * Early access (emdash-releases with emdash-payments): the template reads
+ * comics early through payments' tier check for signed-in readers, so all
+ * three plugins are needed, and the tiers series name must exist.
+ */
+function earlyAccessCheck(supporters: SupporterState): Check | null {
+	if (!supporters.releases && !supporters.payments) return null;
+	const title = "Early access";
+	const details: string[] = [];
+	let status: CheckStatus = "ok";
+	let fix: string | undefined;
+	const warn = (detail: string, fixText: string) => {
+		details.push(detail);
+		if (status === "ok") {
+			status = "warn";
+			fix = fixText;
+		}
+	};
+	if (supporters.releases && !supporters.payments) {
+		warn(
+			"emdash-releases is installed without emdash-payments, so nobody can read comics in early access: the template's /early pages ask payments whether a reader is a supporter.",
+			"Add @matterandmotion/emdash-payments to the plugins in astro.config.",
+		);
+	}
+	if (supporters.releases && !supporters.readers) {
+		warn(
+			"emdash-releases is installed without emdash-readers, so readers can't sign in to read early.",
+			"Add @matterandmotion/emdash-readers to astro.config (see its README).",
+		);
+	}
+	const missing = planTiers(supporters);
+	for (const change of missing) {
+		if (change.kind !== "create-tier") continue;
+		warn(
+			`${change.wantedBy.join(", ")} ${change.wantedBy.length === 1 ? "asks" : "ask"} for the tier "${change.slug}", which emdash-payments doesn't have, so nobody can read those comics early.`,
+			MIGRATE_FIX,
+		);
+	}
+	for (const part of [supporters.tiers, supporters.wanted, supporters.paymentProblems]) {
+		if (part && !part.ok) details.push(`Couldn't check: ${part.error}`);
+	}
+	const problems = supporters.paymentProblems;
+	if (problems?.ok) {
+		for (const problem of problems.value) {
+			warn(
+				`emdash-payments: ${problem}`,
+				"Set up emdash-payments in the admin: its keys, and each tier's Stripe price or Patreon tier (see its README).",
+			);
+		}
+	}
+	if (status === "ok") {
+		if (supporters.tiers?.ok) {
+			details.push(`Tiers: ${supporters.tiers.value.join(", ") || "(none)"}`);
+		}
+		if (supporters.wanted?.ok && supporters.wanted.value.size > 0) {
+			details.push(
+				`Early access asks for: ${[...supporters.wanted.value]
+					.map(([tier, wantedBy]) => `${tier} (${wantedBy.join(", ")})`)
+					.join("; ")}`,
+			);
+		}
+	}
+	return check("early-access", title, status, details, fix);
 }
 
 async function seriesSlugCheck(
@@ -326,7 +491,18 @@ export async function runDoctor(input: DoctorInput): Promise<Check[]> {
 		checks.push(result);
 	}
 
-	checks.push(await seriesSlugCheck(input.site, input.routes, kit));
+	const releasesSettings = state.settings.get(RELEASES_PLUGIN_ID);
+	const supporters = await readSupporterState(
+		input.site,
+		installedPlugins(state),
+		kit,
+		releasesSettings?.ok ? releasesSettings.value : undefined,
+	);
+	for (const result of [readerSignInCheck(supporters), earlyAccessCheck(supporters)]) {
+		if (result) checks.push(result);
+	}
+
+	checks.push(await seriesSlugCheck(input.site, plan.reserved, kit));
 	checks.push(await indexCheck(input, kit));
 	return checks;
 }

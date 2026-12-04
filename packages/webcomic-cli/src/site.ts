@@ -332,6 +332,25 @@ export class Site {
 		return (await this.request<{ items: SitePlugin[] }>("GET", "admin/plugins")).items;
 	}
 
+	/** The IDs of the sign-in providers the site has registered (`authProviders`). */
+	async authProviders(): Promise<string[]> {
+		const mode = await this.request<{ providers?: Array<{ id?: unknown }> }>("GET", "auth/mode");
+		return (mode.providers ?? [])
+			.map((provider) => provider.id)
+			.filter((id): id is string => typeof id === "string");
+	}
+
+	/** Whether the site can send email (an email provider, such as SMTP, is set up). */
+	async emailAvailable(): Promise<boolean> {
+		const settings = await this.request<{ available?: unknown }>("GET", "settings/email");
+		return settings.available === true;
+	}
+
+	/** Calls a plugin's route (`POST /_emdash/api/plugins/<id>/<route>`) and returns its data. */
+	pluginRoute<T>(id: string, route: string, body: Record<string, unknown> = {}): Promise<T> {
+		return this.request("POST", `plugins/${encodeURIComponent(id)}/${route}`, body);
+	}
+
 	pluginSettings(id: string): Promise<PluginSettings> {
 		return this.request("GET", `admin/plugins/${encodeURIComponent(id)}/settings`);
 	}

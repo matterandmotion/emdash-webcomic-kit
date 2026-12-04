@@ -6,6 +6,12 @@ import {
 import { navigationIndexSql, serialProfile } from "@matterandmotion/emdash-series/profile";
 import { RELEASES_PLUGIN_ID, releaseDefinitions } from "./releases.js";
 
+export const PAYMENTS_PLUGIN_ID = "mm-payments";
+export const READERS_PLUGIN_ID = "mm-readers";
+export const BOOKMARKS_PLUGIN_ID = "mm-bookmarks";
+/** The package whose middleware `doctor` looks for. */
+export const READERS_PACKAGE = "@matterandmotion/emdash-readers";
+
 /**
  * What a webcomic site built on the kit needs: the content model the
  * installed packages declare (their profiles), the plugins, and the plugin
@@ -101,7 +107,44 @@ export const KIT_PLUGINS: readonly KitPlugin[] = [
 		need: "optional",
 		purpose: "release schedules, early access, and release slots for bulk uploads",
 	},
+	{
+		id: PAYMENTS_PLUGIN_ID,
+		package: "@matterandmotion/emdash-payments",
+		need: "optional",
+		purpose: "supporter tiers, and the membership check behind early access",
+	},
+	{
+		id: READERS_PLUGIN_ID,
+		package: "@matterandmotion/emdash-readers",
+		need: "optional",
+		purpose: "reader accounts: email sign-in, the account page and the reader guard",
+	},
+	{
+		id: BOOKMARKS_PLUGIN_ID,
+		package: "@matterandmotion/emdash-bookmarks",
+		need: "optional",
+		purpose: "readers' bookmarks, reading progress and follows",
+	},
 ];
+
+/**
+ * Top-level paths that plugins add to the site, beyond its own `src/pages`:
+ * emdash-readers injects its pages, and the template's early-access pages live
+ * under /early. No series may take them.
+ */
+export const PLUGIN_ROUTES: Readonly<Record<string, readonly string[]>> = Object.freeze({
+	[READERS_PLUGIN_ID]: ["account", "sign-in", "sign-out"],
+	[RELEASES_PLUGIN_ID]: ["early"],
+});
+
+/** The site's own top-level paths plus those of the installed plugins, sorted. */
+export function reservedRoutes(routes: readonly string[], plugins: Iterable<string>): string[] {
+	const reserved = new Set(routes);
+	for (const plugin of plugins) {
+		for (const route of PLUGIN_ROUTES[plugin] ?? []) reserved.add(route);
+	}
+	return [...reserved].sort();
+}
 
 /**
  * A plugin setting the kit relies on.
@@ -112,6 +155,10 @@ export type SettingRule =
 	| { plugin: string; key: string; kind: "fill"; value: string; why: string }
 	| { plugin: string; key: string; kind: "include"; items: string[]; why: string };
 
+/**
+ * The settings rules. `routes` are the top-level paths no series may take: the
+ * site's own and its plugins' (`reservedRoutes()`).
+ */
 export function settingRules(routes: readonly string[], options: KitOptions = DEFAULT_KIT) {
 	const rules: SettingRule[] = [
 		{
@@ -134,6 +181,13 @@ export function settingRules(routes: readonly string[], options: KitOptions = DE
 			kind: "fill",
 			value: options.collection,
 			why: "emails readers when a comic is published",
+		},
+		{
+			plugin: RELEASES_PLUGIN_ID,
+			key: "seriesCollection",
+			kind: "fill",
+			value: options.seriesCollection,
+			why: "the collection whose entries hold each series' early-access days and schedule",
 		},
 	];
 	if (routes.length > 0) {

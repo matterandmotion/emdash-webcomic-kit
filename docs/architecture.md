@@ -128,6 +128,8 @@ flowchart TB
 
 The `readerGuard()` check arrives with `emdash-readers` in phase 2.
 
+**Phase 2 (kit branch `phase2`, built):** `doctor` fails when the project depends on `emdash-readers` and `src/middleware.ts` doesn't import and call `readerGuard()` (comments don't count), checks that the readers sign-in provider is registered (`/auth/mode`) and that the site can send email (`settings/email`), and has an "Early access" check: releases, payments and readers installed together, every tier a series' early access asks for (`early_access_tier` on a series with early-access days, or releases' `defaultTier`) exists in payments (`tiers/list`), and payments' own setup problems (`overview`; it never reads a key). `migrate` adds the pages plugins serve (`account`, `sign-in`, `sign-out` with readers; `early` with releases) to the reserved series slugs, fills releases' `seriesCollection`, and creates missing tiers through payments' `tiers/save` (rank 1, no price; the creator adds a Stripe price or Patreon tier afterwards). Doctor's reads are GETs plus payments' read-only admin routes `tiers/list` and `overview` (both `POST`, as plugin routes are).
+
 **`migrate`.** Lists the changes and asks before making them (`--dry-run`, `--yes`). It never deletes, renames or retypes; a field of the wrong type is reported for a person to fix. It:
 - adds the collections, fields and taxonomies, and the indexed and searchable flags, that newer package versions need, through the schema and taxonomy REST APIs, using the toolkit's migration engine;
 - fills plugin settings left at their defaults through the plugin settings REST API, and adds the site's top-level paths (from `src/pages` and `public`) to `emdash-series`' reserved slugs;

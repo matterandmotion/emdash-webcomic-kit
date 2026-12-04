@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -276,6 +276,160 @@ describe("with emdash-releases installed", () => {
 			checks: Array<{ id: string; status: string }>;
 		};
 		expect(checks.find((check) => check.id === "release-fields")?.status).toBe("ok");
+	});
+});
+
+describe("with reader accounts and early access", () => {
+	const PHASE2 = [
+		"mm-comics",
+		"mm-series",
+		"mm-releases",
+		"mm-payments",
+		"mm-readers",
+		"mm-bookmarks",
+	];
+	type Checks = Array<{ id: string; status: string; details: string[]; fix?: string }>;
+
+	function withReaders(middleware?: string) {
+		writeFileSync(
+			join(dir, "package.json"),
+			JSON.stringify({ dependencies: { "@matterandmotion/emdash-readers": "file:x.tgz" } }),
+		);
+		if (middleware !== undefined) writeFileSync(join(dir, "src/middleware.ts"), middleware);
+	}
+
+	function earlySite() {
+		const site = createFakeSite({ plugins: PHASE2 });
+		site.content.set("series", [
+			{
+				id: "s1",
+				slug: "lighthouse",
+				status: "published",
+				data: { early_access_days: 7, early_access_tier: "supporter" },
+			},
+			{ id: "s2", slug: "side", status: "published", data: { early_access_days: 0 } },
+		]);
+		return site;
+	}
+
+	async function doctor(site: ReturnType<typeof createFakeSite>) {
+		const { code, stdout } = await run(["doctor", "--json"], site);
+		const { checks } = JSON.parse(stdout) as { checks: Checks };
+		return { code, checks, byId: (id: string) => checks.find((check) => check.id === id) };
+	}
+
+	it("fails when emdash-readers is installed and the middleware doesn't call readerGuard()", async () => {
+		withReaders(
+			'import { defineMiddleware } from "astro:middleware";\n// readerGuard() comes later\nexport const onRequest = defineMiddleware((_, next) => next());\n',
+		);
+		const { code, byId } = await doctor(earlySite());
+		expect(code).toBe(1);
+		expect(byId("reader-guard")).toMatchObject({ status: "fail" });
+		expect(byId("reader-guard")?.details[0]).toContain("doesn't call readerGuard()");
+	});
+
+	it("fails when emdash-readers is installed and there's no middleware at all", async () => {
+		withReaders();
+		const { byId } = await doctor(earlySite());
+		expect(byId("reader-guard")?.status).toBe("fail");
+		expect(byId("reader-guard")?.details[0]).toContain("has no src/middleware.ts");
+	});
+
+	it("passes the template's own middleware", async () => {
+		withReaders(
+			readFileSync(
+				new URL("../../../templates/webcomic/src/middleware.ts", import.meta.url),
+				"utf8",
+			),
+		);
+		const { byId } = await doctor(earlySite());
+		expect(byId("reader-guard")?.status).toBe("ok");
+	});
+
+	it("has no reader-guard check without emdash-readers in the project", async () => {
+		const { byId } = await doctor(earlySite());
+		expect(byId("reader-guard")).toBeUndefined();
+	});
+
+	it("checks reader sign-in, and early access's plugins and tiers", async () => {
+		const site = earlySite();
+		site.emailAvailable = false;
+		site.paymentProblems = ["Add a Stripe API key to take payments."];
+		const { byId } = await doctor(site);
+		expect(byId("plugins")?.details).toEqual(
+			expect.arrayContaining(["mm-payments: active", "mm-readers: active", "mm-bookmarks: active"]),
+		);
+		expect(byId("reader-sign-in")).toMatchObject({ status: "warn" });
+		expect(byId("reader-sign-in")?.details.join(" ")).toContain("can't send email yet");
+		const early = byId("early-access");
+		expect(early).toMatchObject({ status: "warn", fix: "Run `emdash-webcomic migrate`." });
+		expect(early?.details).toEqual([
+			'series "lighthouse" asks for the tier "supporter", which emdash-payments doesn\'t have, so nobody can read those comics early.',
+			"emdash-payments: Add a Stripe API key to take payments.",
+		]);
+		// Reads only: GETs, and payments' read-only admin routes.
+		expect(
+			site.log.every(
+				(entry) =>
+					entry.startsWith("GET ") ||
+					["POST plugins/mm-payments/tiers/list", "POST plugins/mm-payments/overview"].includes(
+						entry,
+					),
+			),
+		).toBe(true);
+	});
+
+	it("fails reader sign-in when the provider isn't registered", async () => {
+		const site = earlySite();
+		site.authProviders = [];
+		const { byId } = await doctor(site);
+		expect(byId("reader-sign-in")).toMatchObject({ status: "fail" });
+	});
+
+	it("warns when early access lacks payments or readers", async () => {
+		const site = createFakeSite({ plugins: ["mm-comics", "mm-series", "mm-releases"] });
+		const { byId } = await doctor(site);
+		const early = byId("early-access");
+		expect(early?.status).toBe("warn");
+		expect(early?.details.join(" ")).toContain("without emdash-payments");
+		expect(early?.details.join(" ")).toContain("without emdash-readers");
+		expect(byId("reader-sign-in")).toBeUndefined();
+	});
+
+	it("migrate reserves the plugins' pages and creates the missing tier, after a dry run", async () => {
+		const site = earlySite();
+		const dry = await run(["migrate", "--dry-run"], site);
+		expect(dry.code).toBe(0);
+		expect(dry.stdout).toContain(
+			'Set mm-series reservedSlugs from (empty) to "_emdash, account, archive, early, search, sign-in, sign-out"',
+		);
+		expect(dry.stdout).toContain(
+			'Create the supporter tier "supporter" in emdash-payments (named by series "lighthouse")',
+		);
+		expect(site.tiers).toEqual([]);
+
+		const applied = await run(["migrate", "--yes"], site);
+		expect(applied.code).toBe(0);
+		expect(site.tiers).toEqual([{ slug: "supporter", name: "Supporter", rank: 1 }]);
+		const { byId } = await doctor(site);
+		expect(byId("early-access")).toMatchObject({
+			status: "ok",
+			details: ["Tiers: supporter", 'Early access asks for: supporter (series "lighthouse")'],
+		});
+		const again = await run(["migrate", "--yes"], site);
+		expect(again.stdout).toContain("Nothing to change.");
+	});
+
+	it("counts emdash-releases' default tier, and leaves existing tiers alone", async () => {
+		const site = earlySite();
+		site.tiers = [{ slug: "supporter", name: "Supporter", rank: 1 }];
+		const releases = site.settings.get("mm-releases");
+		if (releases) releases.values.defaultTier = "gold-tier";
+		const dry = await run(["migrate", "--dry-run"], site);
+		expect(dry.stdout).toContain(
+			'Create the supporter tier "gold-tier" in emdash-payments (named by mm-releases defaultTier)',
+		);
+		expect(dry.stdout).not.toContain('tier "supporter"');
 	});
 });
 
