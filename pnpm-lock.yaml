@@ -85,9 +85,15 @@ importers:
       '@astrojs/react':
         specifier: 7.1.9
         version: 7.1.9(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1))
+      '@emdash-cms/auth':
+        specifier: 1.7.0
+        version: 1.7.0(astro@7.4.13(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1))(kysely@0.29.9)
       '@emdash-cms/cloudflare':
         specifier: 1.7.0
         version: 1.7.0(884c2bcec6df6f9aa09aec60ae1c392a)
+      '@matterandmotion/emdash-bookmarks':
+        specifier: file:./vendor/matterandmotion-emdash-bookmarks.tgz
+        version: file:templates/webcomic/vendor/matterandmotion-emdash-bookmarks.tgz(astro@7.4.13(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1))(emdash@1.7.0(@astrojs/react@7.1.9(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1)))(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))(@atcute/cid@2.5.0)(@atcute/identity@2.0.2(@atcute/lexicons@2.1.1)(typescript@7.0.2))(@date-fns/tz@1.5.0)(@floating-ui/dom@1.8.0)(@tiptap/extensions@3.32.0(@tiptap/core@3.32.0(@tiptap/pm@3.32.0))(@tiptap/pm@3.32.0))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(astro@7.4.13(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1))(date-fns@4.4.0)(echarts@6.1.0)(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))
       '@matterandmotion/emdash-comics':
         specifier: workspace:*
         version: link:../../packages/comics
@@ -100,6 +106,12 @@ importers:
       '@matterandmotion/emdash-notify':
         specifier: ^0.2.0
         version: 0.2.0(astro@7.4.13(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1))(emdash@1.7.0(@astrojs/react@7.1.9(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1)))(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))(@atcute/cid@2.5.0)(@atcute/identity@2.0.2(@atcute/lexicons@2.1.1)(typescript@7.0.2))(@date-fns/tz@1.5.0)(@floating-ui/dom@1.8.0)(@tiptap/extensions@3.32.0(@tiptap/core@3.32.0(@tiptap/pm@3.32.0))(@tiptap/pm@3.32.0))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(astro@7.4.13(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1))(date-fns@4.4.0)(echarts@6.1.0)(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))
+      '@matterandmotion/emdash-payments':
+        specifier: file:./vendor/matterandmotion-emdash-payments.tgz
+        version: file:templates/webcomic/vendor/matterandmotion-emdash-payments.tgz(astro@7.4.13(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1))(emdash@1.7.0(@astrojs/react@7.1.9(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1)))(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))(@atcute/cid@2.5.0)(@atcute/identity@2.0.2(@atcute/lexicons@2.1.1)(typescript@7.0.2))(@date-fns/tz@1.5.0)(@floating-ui/dom@1.8.0)(@tiptap/extensions@3.32.0(@tiptap/core@3.32.0(@tiptap/pm@3.32.0))(@tiptap/pm@3.32.0))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(astro@7.4.13(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1))(date-fns@4.4.0)(echarts@6.1.0)(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))
+      '@matterandmotion/emdash-readers':
+        specifier: file:./vendor/matterandmotion-emdash-readers.tgz
+        version: file:templates/webcomic/vendor/matterandmotion-emdash-readers.tgz(@emdash-cms/auth@1.7.0(astro@7.4.13(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1))(kysely@0.29.9))(astro@7.4.13(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1))(emdash@1.7.0(@astrojs/react@7.1.9(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1)))(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))(@atcute/cid@2.5.0)(@atcute/identity@2.0.2(@atcute/lexicons@2.1.1)(typescript@7.0.2))(@date-fns/tz@1.5.0)(@floating-ui/dom@1.8.0)(@tiptap/extensions@3.32.0(@tiptap/core@3.32.0(@tiptap/pm@3.32.0))(@tiptap/pm@3.32.0))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(astro@7.4.13(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1))(date-fns@4.4.0)(echarts@6.1.0)(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))
       '@matterandmotion/emdash-releases':
         specifier: file:./vendor/matterandmotion-emdash-releases.tgz
         version: file:templates/webcomic/vendor/matterandmotion-emdash-releases.tgz(astro@7.4.13(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1))(emdash@1.7.0(@astrojs/react@7.1.9(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1)))(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))(@atcute/cid@2.5.0)(@atcute/identity@2.0.2(@atcute/lexicons@2.1.1)(typescript@7.0.2))(@date-fns/tz@1.5.0)(@floating-ui/dom@1.8.0)(@tiptap/extensions@3.32.0(@tiptap/core@3.32.0(@tiptap/pm@3.32.0))(@tiptap/pm@3.32.0))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(astro@7.4.13(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1))(date-fns@4.4.0)(echarts@6.1.0)(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))
@@ -1480,6 +1492,17 @@ packages:
   '@mary-ext/ds-queue@0.1.0':
     resolution: {integrity: sha512-7CIK/NZrACIzPq2x8SyRFMe7glujx4v1foQfJV6/WOvfosMcn/XOX+ZzrGo3+vjIGE5aEmQpFjWO3lktnOu+xQ==}
 
+  '@matterandmotion/emdash-bookmarks@file:templates/webcomic/vendor/matterandmotion-emdash-bookmarks.tgz':
+    resolution: {integrity: sha512-pUPA9J6Gyreq4l7rUALM1Bu95fEJ56N7w0n4pRNkKL3vKUsLkvqvPiWxeP2AcWOlYNtdUu7VZW26beUDvY/p4w==, tarball: file:templates/webcomic/vendor/matterandmotion-emdash-bookmarks.tgz}
+    version: 0.0.0
+    engines: {node: '>=22.16'}
+    peerDependencies:
+      astro: '>=6.0.0'
+      emdash: ^1.6.0
+    peerDependenciesMeta:
+      astro:
+        optional: true
+
   '@matterandmotion/emdash-engagement@0.1.1':
     resolution: {integrity: sha512-G2Yiu6H5jFiYR961teS5YI5HPg4A5XxvCkAIvCNtouMTt05//3oF1tPSumeG0Fgzpi3qD7Tl8zfs6UkJ2xDLZQ==}
     engines: {node: '>=22.16'}
@@ -1504,9 +1527,29 @@ packages:
       astro:
         optional: true
 
+  '@matterandmotion/emdash-payments@file:templates/webcomic/vendor/matterandmotion-emdash-payments.tgz':
+    resolution: {integrity: sha512-GufUTTTMZiOQX8S7/GtBHqOZSki6vDYRMbIKjzGmRgc+kPUP3PzzFjTCT5r/hSacqvQO+cvrqvC5Oiv+wb6mrw==, tarball: file:templates/webcomic/vendor/matterandmotion-emdash-payments.tgz}
+    version: 0.0.0
+    engines: {node: '>=22.16'}
+    peerDependencies:
+      astro: '>=6.0.0'
+      emdash: ^1.6.0
+    peerDependenciesMeta:
+      astro:
+        optional: true
+
   '@matterandmotion/emdash-plugin-toolkit@0.1.0':
     resolution: {integrity: sha512-/aXz4InqD1lKB2ZL1VlqoTFY0zBKgfPm5bwdqsDhAhc8AAmeVFIxphY5/ISD2wv0B/YL5+cTaBkPzFl7Ui3FPw==}
     engines: {node: '>=22.16'}
+
+  '@matterandmotion/emdash-readers@file:templates/webcomic/vendor/matterandmotion-emdash-readers.tgz':
+    resolution: {integrity: sha512-1+1tAvmHGmUJRvP2dMRAq5wahzt7yCz8R9iJJ7lYYRxbnC/Ih1ubp+cPCrMMCt4qeKHIlo+qd0vW+9Dtuig1+A==, tarball: file:templates/webcomic/vendor/matterandmotion-emdash-readers.tgz}
+    version: 0.0.0
+    engines: {node: '>=22.16'}
+    peerDependencies:
+      '@emdash-cms/auth': ^1.7.0
+      astro: '>=6.0.0'
+      emdash: ^1.7.0
 
   '@matterandmotion/emdash-releases@file:templates/webcomic/vendor/matterandmotion-emdash-releases.tgz':
     resolution: {integrity: sha512-28lazl+N54l598nIjKRiTwy2bBgbT8qBgVLsOJPnOa8bWGWZ6DxXp0jZZ6+bD0RzTKIX4u3zsdO43EOlxlgAMg==, tarball: file:templates/webcomic/vendor/matterandmotion-emdash-releases.tgz}
@@ -5812,6 +5855,12 @@ snapshots:
 
   '@mary-ext/ds-queue@0.1.0': {}
 
+  '@matterandmotion/emdash-bookmarks@file:templates/webcomic/vendor/matterandmotion-emdash-bookmarks.tgz(astro@7.4.13(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1))(emdash@1.7.0(@astrojs/react@7.1.9(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1)))(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))(@atcute/cid@2.5.0)(@atcute/identity@2.0.2(@atcute/lexicons@2.1.1)(typescript@7.0.2))(@date-fns/tz@1.5.0)(@floating-ui/dom@1.8.0)(@tiptap/extensions@3.32.0(@tiptap/core@3.32.0(@tiptap/pm@3.32.0))(@tiptap/pm@3.32.0))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(astro@7.4.13(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1))(date-fns@4.4.0)(echarts@6.1.0)(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))':
+    dependencies:
+      emdash: 1.7.0(@astrojs/react@7.1.9(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1)))(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))(@atcute/cid@2.5.0)(@atcute/identity@2.0.2(@atcute/lexicons@2.1.1)(typescript@7.0.2))(@date-fns/tz@1.5.0)(@floating-ui/dom@1.8.0)(@tiptap/extensions@3.32.0(@tiptap/core@3.32.0(@tiptap/pm@3.32.0))(@tiptap/pm@3.32.0))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(astro@7.4.13(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1))(date-fns@4.4.0)(echarts@6.1.0)(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2)
+    optionalDependencies:
+      astro: 7.4.13(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1)
+
   '@matterandmotion/emdash-engagement@0.1.1(astro@7.4.13(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1))(emdash@1.7.0(@astrojs/react@7.1.9(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1)))(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))(@atcute/cid@2.5.0)(@atcute/identity@2.0.2(@atcute/lexicons@2.1.1)(typescript@7.0.2))(@date-fns/tz@1.5.0)(@floating-ui/dom@1.8.0)(@tiptap/extensions@3.32.0(@tiptap/core@3.32.0(@tiptap/pm@3.32.0))(@tiptap/pm@3.32.0))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(astro@7.4.13(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1))(date-fns@4.4.0)(echarts@6.1.0)(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))':
     dependencies:
       emdash: 1.7.0(@astrojs/react@7.1.9(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1)))(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))(@atcute/cid@2.5.0)(@atcute/identity@2.0.2(@atcute/lexicons@2.1.1)(typescript@7.0.2))(@date-fns/tz@1.5.0)(@floating-ui/dom@1.8.0)(@tiptap/extensions@3.32.0(@tiptap/core@3.32.0(@tiptap/pm@3.32.0))(@tiptap/pm@3.32.0))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(astro@7.4.13(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1))(date-fns@4.4.0)(echarts@6.1.0)(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2)
@@ -5826,7 +5875,20 @@ snapshots:
     optionalDependencies:
       astro: 7.4.13(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1)
 
+  '@matterandmotion/emdash-payments@file:templates/webcomic/vendor/matterandmotion-emdash-payments.tgz(astro@7.4.13(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1))(emdash@1.7.0(@astrojs/react@7.1.9(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1)))(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))(@atcute/cid@2.5.0)(@atcute/identity@2.0.2(@atcute/lexicons@2.1.1)(typescript@7.0.2))(@date-fns/tz@1.5.0)(@floating-ui/dom@1.8.0)(@tiptap/extensions@3.32.0(@tiptap/core@3.32.0(@tiptap/pm@3.32.0))(@tiptap/pm@3.32.0))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(astro@7.4.13(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1))(date-fns@4.4.0)(echarts@6.1.0)(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))':
+    dependencies:
+      emdash: 1.7.0(@astrojs/react@7.1.9(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1)))(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))(@atcute/cid@2.5.0)(@atcute/identity@2.0.2(@atcute/lexicons@2.1.1)(typescript@7.0.2))(@date-fns/tz@1.5.0)(@floating-ui/dom@1.8.0)(@tiptap/extensions@3.32.0(@tiptap/core@3.32.0(@tiptap/pm@3.32.0))(@tiptap/pm@3.32.0))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(astro@7.4.13(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1))(date-fns@4.4.0)(echarts@6.1.0)(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2)
+    optionalDependencies:
+      astro: 7.4.13(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1)
+
   '@matterandmotion/emdash-plugin-toolkit@0.1.0': {}
+
+  ? '@matterandmotion/emdash-readers@file:templates/webcomic/vendor/matterandmotion-emdash-readers.tgz(@emdash-cms/auth@1.7.0(astro@7.4.13(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1))(kysely@0.29.9))(astro@7.4.13(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1))(emdash@1.7.0(@astrojs/react@7.1.9(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1)))(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))(@atcute/cid@2.5.0)(@atcute/identity@2.0.2(@atcute/lexicons@2.1.1)(typescript@7.0.2))(@date-fns/tz@1.5.0)(@floating-ui/dom@1.8.0)(@tiptap/extensions@3.32.0(@tiptap/core@3.32.0(@tiptap/pm@3.32.0))(@tiptap/pm@3.32.0))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(astro@7.4.13(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1))(date-fns@4.4.0)(echarts@6.1.0)(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))'
+  : dependencies:
+      '@emdash-cms/auth': 1.7.0(astro@7.4.13(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1))(kysely@0.29.9)
+      '@matterandmotion/emdash-plugin-toolkit': 0.1.0
+      astro: 7.4.13(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1)
+      emdash: 1.7.0(@astrojs/react@7.1.9(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1)))(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))(@atcute/cid@2.5.0)(@atcute/identity@2.0.2(@atcute/lexicons@2.1.1)(typescript@7.0.2))(@date-fns/tz@1.5.0)(@floating-ui/dom@1.8.0)(@tiptap/extensions@3.32.0(@tiptap/core@3.32.0(@tiptap/pm@3.32.0))(@tiptap/pm@3.32.0))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(astro@7.4.13(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1))(date-fns@4.4.0)(echarts@6.1.0)(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2)
 
   '@matterandmotion/emdash-releases@file:templates/webcomic/vendor/matterandmotion-emdash-releases.tgz(astro@7.4.13(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1))(emdash@1.7.0(@astrojs/react@7.1.9(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1)))(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))(@atcute/cid@2.5.0)(@atcute/identity@2.0.2(@atcute/lexicons@2.1.1)(typescript@7.0.2))(@date-fns/tz@1.5.0)(@floating-ui/dom@1.8.0)(@tiptap/extensions@3.32.0(@tiptap/core@3.32.0(@tiptap/pm@3.32.0))(@tiptap/pm@3.32.0))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(astro@7.4.13(@types/node@24.19.4)(esbuild@0.28.2)(yaml@2.9.1))(date-fns@4.4.0)(echarts@6.1.0)(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))':
     dependencies:

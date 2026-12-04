@@ -28,7 +28,12 @@ import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** The packages to vendor, by npm name. Append; a later chunk adds more. */
-const PACKAGES = ["@matterandmotion/emdash-releases"];
+const PACKAGES = [
+	"@matterandmotion/emdash-releases",
+	"@matterandmotion/emdash-payments",
+	"@matterandmotion/emdash-readers",
+	"@matterandmotion/emdash-bookmarks",
+];
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const vendorDir = join(root, "templates/webcomic/vendor");

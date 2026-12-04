@@ -2,7 +2,25 @@
 	"@matterandmotion/emdash-releases": {
 		"file": "matterandmotion-emdash-releases.tgz",
 		"version": "0.0.0",
-		"commit": "bbff4c8789f6cb9e86c1c2379975cb2a38b65a38",
+		"commit": "65ab835d1f65a5039977891ed4aaf147d00c8b2e",
 		"path": "packages/releases"
+	},
+	"@matterandmotion/emdash-payments": {
+		"file": "matterandmotion-emdash-payments.tgz",
+		"version": "0.0.0",
+		"commit": "65ab835d1f65a5039977891ed4aaf147d00c8b2e",
+		"path": "packages/payments"
+	},
+	"@matterandmotion/emdash-readers": {
+		"file": "matterandmotion-emdash-readers.tgz",
+		"version": "0.0.0",
+		"commit": "65ab835d1f65a5039977891ed4aaf147d00c8b2e",
+		"path": "packages/readers"
+	},
+	"@matterandmotion/emdash-bookmarks": {
+		"file": "matterandmotion-emdash-bookmarks.tgz",
+		"version": "0.0.0",
+		"commit": "65ab835d1f65a5039977891ed4aaf147d00c8b2e",
+		"path": "packages/bookmarks"
 	}
 }
