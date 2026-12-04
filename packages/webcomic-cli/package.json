@@ -44,7 +44,7 @@
 		"access": "public"
 	},
 	"dependencies": {
-		"@emdash-cms/gutenberg-to-portable-text": "^1.6.0",
+		"@emdash-cms/gutenberg-to-portable-text": "^1.7.0",
 		"@matterandmotion/emdash-comics": "workspace:^",
 		"@matterandmotion/emdash-plugin-toolkit": "^0.1.0",
 		"@matterandmotion/emdash-series": "^0.1.1",

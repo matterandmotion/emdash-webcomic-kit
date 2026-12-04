@@ -9,7 +9,8 @@ When a workaround is added or retired, update this page in the same commit.
 1. Read EmDash's release notes for every version in the jump (`packages/core/CHANGELOG.md` in `emdash-cms/emdash`). Look for anything that touches the items below.
 2. Let CI run `pnpm check` and `pnpm smoke`. The smoke test covers the comments workaround.
 3. Go through each item below and make the changes it calls for before merging, not after.
-4. If the update changes something the shared packages rely on, check `emdash-plugins` too (its `docs/architecture.md` §14 lists the facts P1–P18 they're built on).
+4. If the update changes something the shared packages rely on, check `emdash-plugins` too (its `docs/architecture.md` §2 lists the facts P1–P25 they're built on).
+5. Locally, run `doctor`, `migrate --dry-run`, `migrate` and a fixture import against an `astro dev` site (section 3), and build the template for Cloudflare (`EMDASH_TARGET=cloudflare astro build`), which CI doesn't do.
 
 ## 1. Comments written straight to the database (`emdash-webcomic import`)
 
@@ -78,20 +79,27 @@ These also matter:
 
 ## 4. The site address at build time (template)
 
-**What we do.** EmDash only lets Astro resize its images when it knows the site's address while the site is built (`image.remotePatterns`). The Cloudflare adapter copies the wrangler config's `vars` into the build environment too late for that, so the template's `astro.config.mjs` reads `EMDASH_SITE_URL` from `vars` itself, with wrangler's `unstable_readConfig`, and passes it to EmDash as `siteUrl`.
+**What we do.** Up to 1.6.0, EmDash only let Astro resize its images when it knew the site's address while the site was built (`image.remotePatterns`). The Cloudflare adapter copies the wrangler config's `vars` into the build environment too late for that, so the template's `astro.config.mjs` reads `EMDASH_SITE_URL` from `vars` itself, with wrangler's `unstable_readConfig`, and passes it to EmDash as `siteUrl`.
+
+**Since 1.7.0** (EmDash #4701), pages rendered on demand get resized images without a build-time address; prerendered pages still need one. Tested locally on 4 December 2026: a Node build and a Cloudflare build (under `wrangler dev`, with the address only as a run-time var) both served `/_image` `srcset`s and WebP images with no build-time address. The template keeps `wranglerVar()` until the same is seen on a real Cloudflare deploy, because the local Images binding isn't the real one. After that, drop `wranglerVar()` and the `doctor` warning about a missing `EMDASH_SITE_URL` var. The site still needs `EMDASH_SITE_URL` at run time: production setup refuses to run without it (`SITE_URL_REQUIRED`).
 
 **Check on each update** (EmDash, `@astrojs/cloudflare` or wrangler):
-- Does EmDash read the address at run time now, or does the adapter load `vars` before integrations run? Then the template can drop `wranglerVar()`.
+- Has `wranglerVar()` been retired yet (see above)? If not, is the on-demand image path still in place?
 - Does wrangler still export `unstable_readConfig` with the same arguments? A Cloudflare build fails if it doesn't.
 - After deploying, check that a comic page's `<img>` has a `srcset` pointing at `/_image`.
 
 ## Per-version notes
 
-### 1.7.0 (released 2026-12-01, not adopted yet; the kit is on 1.6.0)
+### 1.7.0 (released 2026-12-01, adopted 2026-12-04)
 
-- **Worker entry.** Scheduled Workers Cache purges need the named `EmDashWorker` entrypoint as the site's default export (EmDash #5152). The template's `src/worker.ts` still uses the object form with `createScheduledHandler()`. That form still works, but scheduled purges won't run until the template extends `EmDashWorker`.
-- **Public comments.** `GET /_emdash/api/comments/:collection/:contentId` answers 404 for unpublished entries (#5090). The smoke test uses a published comic, so it should still pass.
-- **Comment hooks.** `comment:beforeCreate` now ignores changes to anything except `authorName`, `authorEmail`, `body` and `metadata` (#5119). The kit doesn't use the hook.
-- **Image URLs.** Image `src` and `url` values must use `http:` or `https:`, or be paths without a scheme. The seed's `$media.url` values are `https:` URLs.
-- **Raw plugin routes.** They can no longer return redirects that repeat a non-`GET` request (c5877be). `emdash-series`' navigation route returns JSON, so it shouldn't be affected. Check it in `emdash-plugins`.
-- **Editorial comments.** These are new staff review threads in separate tables (`_emdash_editorial_*`), not reader comments. Nothing to change.
+Upgraded with `@emdash-cms/cloudflare` and `@emdash-cms/admin` 1.7.0, and the CLI's `@emdash-cms/gutenberg-to-portable-text` raised to `^1.7.0`. Peer ranges stay at `^1.6.0`: nothing in the kit needs 1.7.0. Locally, `pnpm check`, `pnpm smoke`, `doctor` → `migrate` → `doctor` and a Comic Easel fixture import (then the same import again, which created nothing) passed on an `astro dev` site, and the template built for Cloudflare and ran under `wrangler dev`.
+
+- **Worker entry.** The template's `src/worker.ts` now re-exports `EmDashWorker` as the default export (EmDash #5152). Only that form lets a scheduled publish purge Workers Cache. To run your own scheduled work, extend `EmDashWorker`, handle your cron expression in `scheduled(controller)` and pass the others to `super.scheduled(controller)`; `withEmDashRuntime()` from `emdash/middleware` works there. EmDash's own tasks run on every cron expression.
+- **Section 1 (comments).** No migration touches `_emdash_comments`; the only new one is `099_editorial_comments`, with tables of its own. Comments still can't be imported or cache-cleared through an API. The public list answers 404 for drafts, scheduled and trashed entries (#5090); the smoke test reads a published comic and passes. `comment:beforeCreate` keeps only `authorName`, `authorEmail`, `body` and `metadata` from a handler (#5119); the kit doesn't use the hook. For IPv6 commenters the stored `ipHash` now covers the /64 network.
+- **Section 2 (navigation index).** Still no multi-field indexes in the schema API, content tables are still `ec_<collection>`, and `doctor` found the index after `migrate`.
+- **Section 3 (REST).** `SCOPE_RULES` and the `auth.json` format are unchanged. Writes that address an entry by a slug that more than one locale uses now fail with `AMBIGUOUS_LOCALE` (#5107); the CLI publishes, schedules and assigns terms by ID, so it isn't affected.
+- **Section 4 (site address).** On-demand pages no longer need a build-time address for resized images (#4701); see section 4.
+- **Image URLs.** Image and file `src`, `url` and `previewUrl` values must use `http:` or `https:`, or be paths without a scheme (#5115). The seed's `$media.url` values are `https:` URLs.
+- **Raw plugin routes.** A raw route can't answer a non-`GET` request with a redirect that repeats it (307 or 308, or 301 or 302 for anything but `POST`); EmDash answers 500 (c5877be). The kit has no raw routes, and `emdash-notify`'s unsubscribe link answers `GET` with 303.
+- **Dev-only behaviour.** The dev bypass, the console email provider and `/_emdash/api/dev/*` now need `astro dev` itself; a build with `NODE_ENV` unset no longer gets them (69a77ad). The smoke test doesn't use them.
+- **Editorial comments.** New staff review threads, in tables of their own (`_emdash_editorial_*`), not reader comments. Nothing to change.
