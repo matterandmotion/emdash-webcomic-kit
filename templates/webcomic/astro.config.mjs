@@ -6,12 +6,15 @@
 
 import { fileURLToPath } from "node:url";
 import react from "@astrojs/react";
+import bookmarks from "@matterandmotion/emdash-bookmarks";
 import comics from "@matterandmotion/emdash-comics";
 import engagement from "@matterandmotion/emdash-engagement";
 import notify from "@matterandmotion/emdash-notify";
+import payments from "@matterandmotion/emdash-payments";
+import readers from "@matterandmotion/emdash-readers";
 import releases from "@matterandmotion/emdash-releases";
 import series from "@matterandmotion/emdash-series";
-import { defineConfig } from "astro/config";
+import { defineConfig, memoryCache } from "astro/config";
 import emdash, { local } from "emdash/astro";
 import { Features } from "lightningcss";
 
@@ -44,8 +47,11 @@ async function platform() {
 		// WRANGLER_CONFIG builds against another wrangler config than
 		// ./wrangler.jsonc, for example one per deployment.
 		const configPath = process.env.WRANGLER_CONFIG;
+		const { cacheCloudflare } = await import("@astrojs/cloudflare/cache");
 		return {
 			adapter: cloudflare(configPath ? { configPath } : {}),
+			// Route caching in Cloudflare's Worker cache (see "Caching" below).
+			cache: cacheCloudflare(),
 			database: d1({ binding: "DB", session: "auto", coalesce: true }),
 			storage: r2({ binding: "MEDIA" }),
 			siteUrl: process.env.EMDASH_SITE_URL ?? (await wranglerVar(configPath, "EMDASH_SITE_URL")),
@@ -55,16 +61,34 @@ async function platform() {
 	const { sqlite } = await import("emdash/db");
 	return {
 		adapter: node({ mode: "standalone" }),
+		// Route caching in the server's memory (see "Caching" below).
+		cache: memoryCache(),
 		database: sqlite({ url: `file:${dataDir}/data.db` }),
 		storage: local({ directory: `${dataDir}/uploads`, baseUrl: "/_emdash/api/media/file" }),
 	};
 }
 
-const { adapter, database, storage, siteUrl } = await platform();
+const { adapter, cache, database, storage, siteUrl } = await platform();
+
+// Reader accounts (emdash-readers): readers sign in with an emailed link,
+// which creates an EmDash Subscriber account. The integration adds /sign-in,
+// /sign-in/check-email, /account and /sign-out, rendered in the site's
+// layout; src/middleware.ts adds the reader guard. `purgeTargets` are the
+// plugins that keep data per reader, for account export and deletion.
+const reader = readers({
+	layout: "./src/layouts/Reader.astro",
+	purgeTargets: ["mm-bookmarks", "mm-payments", "mm-notify"],
+});
 
 export default defineConfig({
 	output: "server",
 	adapter,
+	// Caching: public pages say how long they may be cached (src/lib/cache.ts),
+	// and EmDash clears them by tag when content changes. Personal pages (early
+	// access, the reader pages, email-update forms) send `private, no-store`
+	// and never set a cache time. There are no `routeRules`: a pattern such as
+	// /[series] would also match /account and /early.
+	cache: { provider: cache },
 	image: {
 		layout: "constrained",
 		responsiveStyles: true,
@@ -82,8 +106,14 @@ export default defineConfig({
 	// - emdash-notify: email updates for new comics (needs Resend; see the README).
 	// - emdash-engagement: likes, views and popular comics.
 	// - emdash-releases: release schedules, hiatus, early-access windows, and the
-	//   release slots the bulk uploader schedules into. Not on npm yet: the
-	//   template installs it from vendor/ (see docs/architecture.md §7).
+	//   release slots the bulk uploader schedules into.
+	// - emdash-payments: supporter tiers and the access check behind early
+	//   access (Stripe and Patreon; no keys until you add them).
+	// - emdash-bookmarks: readers' bookmarks, reading progress and follows.
+	// - emdash-readers (native): the reader-sign-in settings, with its sign-in
+	//   provider below.
+	// releases, payments, readers and bookmarks aren't on npm yet: the template
+	// installs them from vendor/ (see docs/architecture.md §7).
 	// `emdash-webcomic migrate` fills in the settings these plugins need.
 	integrations: [
 		react(),
@@ -91,8 +121,10 @@ export default defineConfig({
 			database,
 			storage,
 			...(siteUrl ? { siteUrl } : {}),
-			plugins: [comics(), series, notify, engagement, releases],
+			plugins: [comics(), series, notify, engagement, releases, payments, bookmarks, reader.plugin],
+			authProviders: [reader.authProvider],
 		}),
+		reader.integration,
 	],
 	devToolbar: { enabled: false },
 });

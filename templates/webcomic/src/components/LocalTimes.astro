@@ -1,0 +1,39 @@
+---
+// Rewrites the page's release times in the reader's own time zone:
+// `<time datetime data-local-time>` becomes a local date and time, and
+// `<time datetime data-countdown>` a countdown ("in 2 days") with the local
+// time as its tooltip, refreshed every minute. Without JavaScript the UTC
+// times the server printed stay (see src/lib/time.ts). No dependencies.
+---
+
+<script is:inline>
+	(function () {
+		var format = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+		var relative = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+		function countdown(ms) {
+			var minutes = Math.round(ms / 60000);
+			if (minutes < 1) return "any moment now";
+			if (minutes < 60) return relative.format(minutes, "minute");
+			var hours = Math.round(minutes / 60);
+			if (hours < 48) return relative.format(hours, "hour");
+			return relative.format(Math.round(hours / 24), "day");
+		}
+		function update() {
+			var times = document.querySelectorAll("time[data-local-time], time[data-countdown]");
+			for (var i = 0; i < times.length; i++) {
+				var el = times[i];
+				var at = new Date(el.getAttribute("datetime"));
+				if (isNaN(at.getTime())) continue;
+				var local = format.format(at);
+				if (el.hasAttribute("data-countdown")) {
+					el.textContent = countdown(at.getTime() - Date.now());
+					el.title = local;
+				} else {
+					el.textContent = local;
+				}
+			}
+		}
+		update();
+		setInterval(update, 60000);
+	})();
+</script>

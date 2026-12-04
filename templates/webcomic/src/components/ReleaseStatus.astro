@@ -1,0 +1,101 @@
+---
+// A series' release status (emdash-releases): its posting schedule, a hiatus
+// banner, and when the next comic comes out. Only times, never what is
+// scheduled, so the series page stays public and cacheable. The countdown is
+// worked out in the browser by <LocalTimes> (the cached page would
+// otherwise show a stale "in 3 hours"); without JavaScript the UTC date shows.
+import { getReleaseStatus } from "@matterandmotion/emdash-releases/astro";
+import { utcTime } from "../lib/time";
+import LocalTimes from "./LocalTimes.astro";
+
+interface Props {
+	series: string;
+	/** The series' early-access days, from its entry: links supporters to /early. */
+	earlyAccessDays?: number | null | undefined;
+}
+
+const { series, earlyAccessDays } = Astro.props;
+const status = await getReleaseStatus(Astro, { series });
+
+const found = status?.found === true;
+const onHiatus = found && status.onHiatus === true;
+const hiatusUntil = onHiatus ? utcTime(status.hiatusUntil) : null;
+const next = found && !onHiatus ? status.nextRelease : null;
+const nextText = utcTime(next);
+const schedule = found && !onHiatus ? status.schedule : null;
+const early = typeof earlyAccessDays === "number" && earlyAccessDays > 0 ? earlyAccessDays : 0;
+const show = onHiatus || Boolean(schedule) || Boolean(nextText) || early > 0;
+---
+
+{
+	show && (
+		<aside
+			class:list={["release-status", { "release-status--hiatus": onHiatus }]}
+			data-testid="release-status"
+			data-state={onHiatus ? "hiatus" : "running"}
+		>
+			{onHiatus ? (
+				<p>
+					<strong>On hiatus.</strong>
+					{status?.hiatusNote && <> {status.hiatusNote}</>}
+					{hiatusUntil && status?.hiatusUntil && (
+						<>
+							{" "}Back on{" "}
+							<time datetime={status.hiatusUntil} data-local-time>
+								{hiatusUntil}
+							</time>
+							.
+						</>
+					)}
+				</p>
+			) : (
+				<>
+					{schedule && (
+						<p>
+							New comics: <span data-testid="release-schedule">{schedule}</span>
+						</p>
+					)}
+					{nextText && next && (
+						<p>
+							Next comic{" "}
+							<time datetime={next} data-countdown data-testid="next-release">
+								{nextText}
+							</time>
+						</p>
+					)}
+				</>
+			)}
+			{early > 0 && (
+				<p class="release-status__early">
+					Supporters read new comics {early} {early === 1 ? "day" : "days"} early.{" "}
+					<a href="/early">Early access</a>
+				</p>
+			)}
+		</aside>
+	)
+}
+
+<LocalTimes />
+
+<style>
+	.release-status {
+		display: grid;
+		gap: var(--spacing-1);
+		margin-block: var(--spacing-5);
+		padding: var(--spacing-3) var(--spacing-4);
+		border-radius: var(--radius);
+		background: var(--color-fill);
+		font-size: var(--font-size-sm);
+		color: var(--color-text-secondary);
+	}
+
+	.release-status--hiatus {
+		box-shadow: inset 3px 0 0 var(--color-brand);
+		color: var(--color-text);
+	}
+
+	.release-status time {
+		color: var(--color-text);
+		font-weight: 500;
+	}
+</style>

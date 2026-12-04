@@ -11,6 +11,7 @@ pnpm install
 pnpm check      # lint, typecheck and tests
 pnpm smoke      # build the template and check it end to end
 pnpm --filter @matterandmotion/webcomic-template dev
+node e2e/early-access.mjs --start   # reader accounts and early access, on the dev server (not in CI)
 ```
 
 ## Unreleased shared packages

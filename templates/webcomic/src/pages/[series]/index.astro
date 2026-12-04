@@ -2,8 +2,10 @@
 // A series: synopsis, ways to follow it, then its comics grouped by chapter.
 import { decodeSlug } from "emdash";
 import { PortableText } from "emdash/ui";
+import ReleaseStatus from "../../components/ReleaseStatus.astro";
 import SeriesNav from "../../components/SeriesNav.astro";
 import Base from "../../layouts/Base.astro";
+import { cachePublic } from "../../lib/cache";
 import { comicPath, getChapters, getSeries, getSeriesComics } from "../../lib/comics";
 
 const slug = decodeSlug(Astro.params.series);
@@ -21,6 +23,7 @@ if (Astro.cache?.enabled) {
 	Astro.cache.set(chaptersHint);
 	Astro.cache.set(comicsHint);
 }
+cachePublic(Astro, "listing");
 const groups = chapters
 	.map((chapter) => ({ chapter, comics: comics.filter((c) => c.chapter === chapter.slug) }))
 	.filter((group) => group.comics.length > 0);
@@ -36,6 +39,7 @@ const unchaptered = comics.filter((c) => !chapters.some((chapter) => chapter.slu
 		<SeriesNav current={slug} />
 		<h1>{series.title}</h1>
 		{series.synopsis ? <PortableText value={series.synopsis as never} /> : null}
+		<ReleaseStatus series={slug} earlyAccessDays={series.early_access_days} />
 		<p class="follow" data-testid="series-follow">
 			Follow {series.title}: <a href={`/subscribe?series=${encodeURIComponent(slug)}`}>by email</a> ·
 			<a href={`/${slug}/feed.xml`}>RSS feed</a>

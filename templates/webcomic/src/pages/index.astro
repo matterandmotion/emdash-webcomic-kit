@@ -4,10 +4,12 @@ import { getEmDashCollection } from "emdash";
 import ComicView from "../components/ComicView.astro";
 import SeriesNav from "../components/SeriesNav.astro";
 import Base from "../layouts/Base.astro";
+import { cachePublic } from "../lib/cache";
 import { comicPath, getLatestComic, getSeries } from "../lib/comics";
 
 const { comic, cacheHint } = await getLatestComic();
 if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
+cachePublic(Astro, "listing");
 const series = comic ? (await getSeries(comic.series)).series : undefined;
 const { entries: news } = await getEmDashCollection("posts", {
 	orderBy: { published_at: "desc" },

@@ -179,6 +179,15 @@ The `readerGuard()` check arrives with `emdash-readers` in phase 2.
 
 `migrate` sets the plugins' settings (reserved series slugs from the site's own top-level pages, the `periodical-art` profile, the announced collection). Checked against a local dev site: `doctor`, `migrate` and `doctor` again came back clean; a series named `subscribe` was refused on publish; a WordPress import's `/?p=` and `/?comic=` addresses redirected; and imported comments showed on the comic page. Not built yet: the home layouts, early access, supporter pages and feeds, cast and tag pages, `robots.txt`, and the route-cache rules.
 
+**Phase 2 (kit branch `phase2`, built):** reader accounts and early access.
+- **Plugins.** `emdash-payments`, `emdash-readers` and `emdash-bookmarks` join `emdash-releases`, vendored the same way (§7). `readers({ layout: "./src/layouts/Reader.astro", purgeTargets: ["mm-bookmarks", "mm-payments", "mm-notify"] })` gives the settings plugin, the sign-in provider and the integration; the reader pages render in the site's layout (noindex), styled through the `--readers-*` properties from the design tokens. Payments and bookmarks are installed with no keys; their pages come next (P2-09b).
+- **Middleware.** `sequence(readerGuard(), legacy redirects)`. The guard is checked by the smoke test with a reader's bearer token and by the e2e script with a reader's session.
+- **Header.** An account icon links to `/account` for everyone (signed-out visitors land on `/sign-in`), so cached pages stay right. The admin link shows only for staff (Contributor and up), since the guard keeps readers out of the admin.
+- **Early access.** `/early/[series]/[slug]` and `/early` (§5.2). Series pages show the release status from `getReleaseStatus()`: the schedule, a hiatus banner, or a countdown to the next release, localised in the browser by a 30-line inline script (`LocalTimes.astro`), and a link to `/early` when the series has early-access days.
+- **Route caching.** `cache: { provider }` in `astro.config.mjs` (`memoryCache()` on Node, `cacheCloudflare()` on Workers) and no `routeRules`, because a pattern such as `/[series]` also matches `/account` and `/early`. Public pages call `cachePublic(Astro, "entry" | "listing" | "feed")` from `src/lib/cache.ts` (entries 300 s + 1 h stale-while-revalidate, listings 60 s + 10 min, feeds and the sitemap 300 s + 1 h) next to the cache hints of their queries, whose tags let EmDash clear them on content changes. Personal pages send `private, no-store` and never call it. The smoke test checks both ways (`X-Astro-Cache: HIT` the second time, or never). Cached pages are the anonymous render, so signed-in readers see EmDash's comment form with name and email fields there; comments limited to supporters (P2-09b) must account for that.
+- **Seed.** Unchanged: the release profile was already in it (P2-10), and The Lighthouse asks for seven days of early access at the `supporter` tier. Tiers live in payments' storage, which a seed can't write, so a fresh site gets its first tier from `migrate` (above) and its price or Patreon tier from the creator.
+- **Tests.** `pnpm smoke` adds 44 checks (4 in `scripts/smoke.mjs`, 40 in `scripts/smoke-early.mjs`): a built site has no dev bypass and no email, so it writes an administrator and a reader with API tokens straight into the database, then schedules a canary comic through the REST API, so EmDash's and the plugins' own code runs. `e2e/early-access.mjs` (39 checks, run by hand, not in CI) drives `astro dev`: sign-up through the console email, the guard, anonymous and non-supporter refusals without leaks, a supporter grant written into payments' storage, reading the comic, and the redirect at release.
+
 **Seed.** The seed merges the **serial** and **release** profiles from `emdash-plugins` with the **comic extension** below and the site's own fields. It includes a `posts` collection for news.
 
 **Pages**
@@ -294,6 +303,16 @@ The template follows the shared model ([emdash-plugins §7.1](https://github.com
   3. renders it with `<ComicReader>`.
 - **At release.** Core publishes the comic at its scheduled time. The comic then appears at `/[series]/[slug]`, and the `/early/...` URL redirects there.
 - **Public archives** show nothing about the comic until that point (D20).
+
+**As built (phase 2, kit branch `phase2`).** The route calls `getEarlyEntry` (releases) with `canRead: tierCheck(Astro)` (payments), so releases' hub route answers first and payments' `access/check` runs only when the window is open; the comic renders with `<ComicReader>` and `<Transcript>`. Every answer, redirects and errors included, is `private, no-store`. The states:
+- **open**: the comic, with an "Early access · public on …" banner;
+- **locked, signed out**: the series, the public release date, and a sign-in link with `next` back to the page;
+- **locked, signed in**: the same, with a link to `/support` (built by P2-09b);
+- **not yet**: when early access starts;
+- **released**: a `302` to `/<series>/<slug>`;
+- **not found** (`404`): unknown slugs, comics never in early access, and a comic asked for under another series, so the page can't tell anyone where a scheduled comic belongs.
+
+Readers without access never see the comic's title, pages, transcript or notes (the smoke test and the e2e script check for canary strings and the image's storage key). `/early` lists what the signed-in reader can open; readers without the tier see how many comics are waiting, and signed-out visitors see neither.
 
 ### 5.3 Migrating a comic
 

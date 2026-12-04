@@ -9,3 +9,4 @@ uploads/
 .env*
 .smoke/
 .emdash-webcomic/
+.e2e/

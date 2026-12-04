@@ -12,6 +12,7 @@ import Byline from "../../components/Byline.astro";
 import Discussion from "../../components/Discussion.astro";
 import PostCard from "../../components/PostCard.astro";
 import Base from "../../layouts/Base.astro";
+import { cachePublic } from "../../lib/cache";
 import { formatDate } from "../../utils/locale";
 import { getReadingTime } from "../../utils/reading-time";
 import { resolveBlogSiteIdentity } from "../../utils/site-identity";
@@ -29,6 +30,7 @@ if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
 if (!post) {
 	return Astro.rewrite("/404");
 }
+cachePublic(Astro, "entry");
 
 // Get featured image URL for OG fallback
 // The image may have src (external) or meta.storageKey (local)

@@ -1,0 +1,265 @@
+---
+// A comic in early access: /early/<series>/<slug> (D18).
+//
+// The comic is still scheduled, so nothing public shows it (D20).
+// emdash-releases hands over its content only while its early-access window
+// is open and only after our access check says yes: emdash-payments'
+// tierCheck(), which asks whether the signed-in reader holds the tier the
+// comic (or its series) needs. The page varies by reader, so every answer,
+// redirects and errors included, is `private, no-store`, and it never sets a
+// cache time (src/lib/cache.ts).
+//
+// Readers without access see the series and when the comic opens, never its
+// title, pages, transcript or notes.
+import ComicReader from "@matterandmotion/emdash-comics/astro/ComicReader.astro";
+import Transcript from "@matterandmotion/emdash-comics/astro/Transcript.astro";
+import { tierCheck } from "@matterandmotion/emdash-payments/astro";
+import { type GatedSummary, getEarlyEntry } from "@matterandmotion/emdash-releases/astro";
+import { decodeSlug } from "emdash";
+import { PortableText } from "emdash/ui";
+import LocalTimes from "../../../components/LocalTimes.astro";
+import Base from "../../../layouts/Base.astro";
+import { noStore } from "../../../lib/cache";
+import { type ComicPage, comicPath, getSeries, seriesPath } from "../../../lib/comics";
+import { earlyPath, signInPath, SUPPORT_PATH } from "../../../lib/early";
+import { utcTime } from "../../../lib/time";
+
+noStore(Astro);
+
+const seriesSlug = decodeSlug(Astro.params.series);
+const slug = decodeSlug(Astro.params.slug);
+const result =
+	seriesSlug && slug
+		? await getEarlyEntry(Astro, { collection: "comics", slug, canRead: tierCheck(Astro) })
+		: ({ state: "not-found" } as const);
+
+// Out now: the early link leads to the public page (which fixes a wrong series).
+if (result.state === "released" && seriesSlug && slug) {
+	return new Response(null, {
+		status: 302,
+		headers: {
+			location: comicPath({ series: seriesSlug, slug }),
+			"cache-control": "private, no-store",
+		},
+	});
+}
+
+// A comic in early access, but under another series: as unknown as any other
+// address, so the page can't be used to find out where a comic belongs.
+const summary: GatedSummary | null =
+	result.state === "open" || result.state === "locked" || result.state === "not-yet"
+		? result
+		: null;
+const state = summary && summary.series !== seriesSlug ? "not-found" : result.state;
+if (state === "not-found" || state === "released") Astro.response.status = 404;
+if (state === "unavailable") Astro.response.status = 503;
+
+const signedIn = Boolean(Astro.locals.user);
+const here = seriesSlug && slug ? earlyPath(seriesSlug, slug) : "/early";
+const { series } = summary ? await getSeries(summary.series ?? "") : { series: undefined };
+const seriesTitle = series?.title ?? summary?.series ?? "";
+const members = summary?.kind === "members";
+const releaseAt = summary?.releaseAt ?? null;
+const opensAt = summary?.earlyAccessAt ?? null;
+
+interface EarlyComic {
+	title?: string;
+	number?: number;
+	pages?: ComicPage[];
+	notes?: unknown;
+}
+const comic = result.state === "open" && state === "open" ? (result.data as EarlyComic) : null;
+const pages = comic?.pages ?? [];
+const title = comic?.title ?? summary?.title ?? "";
+const direction = (series?.reading_direction ?? "ltr") as "ltr" | "rtl" | "vertical";
+---
+
+<Base
+	title={comic ? `${title} · ${seriesTitle}` : "Early access"}
+	description={comic ? `${seriesTitle} #${comic.number ?? ""} in early access` : "Early access for supporters"}
+	robots="noindex"
+>
+	<div class="frame early" data-testid="early" data-state={state}>
+		{
+			state === "open" && comic && summary && (
+				<article class="early__comic" data-testid="early-comic">
+					<p class="early__banner" data-testid="early-banner">
+						{members ? (
+							"For supporters only"
+						) : (
+							<>
+								Early access · public on{" "}
+								<time datetime={releaseAt ?? ""} data-local-time>
+									{utcTime(releaseAt)}
+								</time>
+							</>
+						)}
+					</p>
+					<header class="early__header">
+						<p class="early__series">
+							<a href={seriesPath(summary.series ?? "")}>{seriesTitle}</a>
+							{typeof comic.number === "number" && <> · #{comic.number}</>}
+						</p>
+						<h1>{title}</h1>
+					</header>
+					<ComicReader title={title} pages={pages} direction={direction} />
+					<Transcript pages={pages} />
+					{comic.notes ? (
+						<div class="early__notes">
+							<PortableText value={comic.notes as never} />
+						</div>
+					) : null}
+					<p class="early__more">
+						<a href="/early">More in early access</a>
+					</p>
+				</article>
+			)
+		}
+		{
+			state === "locked" && summary && (
+				<section class="early__gate" data-testid="early-locked" data-signed-in={String(signedIn)}>
+					<p class="eyebrow">{seriesTitle}</p>
+					<h1>
+						{members ? "For supporters" : "In early access"}
+					</h1>
+					<p>
+						{members ? (
+							"This comic is for supporters only."
+						) : (
+							<>
+								Supporters can read this comic now. Everyone else can read it on{" "}
+								<time datetime={releaseAt ?? ""} data-local-time>
+									{utcTime(releaseAt)}
+								</time>
+								.
+							</>
+						)}
+					</p>
+					{signedIn ? (
+						<>
+							<p>Your account doesn't include early access yet.</p>
+							<p class="early__actions">
+								<a class="btn" href={SUPPORT_PATH} data-testid="early-support">
+									Become a supporter
+								</a>
+							</p>
+						</>
+					) : (
+						<p class="early__actions">
+							<a class="btn" href={signInPath(here)} data-testid="early-sign-in">
+								Sign in
+							</a>
+							<a class="btn btn--ghost" href={SUPPORT_PATH}>
+								Become a supporter
+							</a>
+						</p>
+					)}
+				</section>
+			)
+		}
+		{
+			state === "not-yet" && summary && (
+				<section class="early__gate" data-testid="early-not-yet">
+					<p class="eyebrow">{seriesTitle}</p>
+					<h1>Not open yet</h1>
+					<p>
+						Early access to this comic starts on{" "}
+						<time datetime={opensAt ?? ""} data-local-time>
+							{utcTime(opensAt)}
+						</time>
+						.
+					</p>
+					{!signedIn && (
+						<p class="early__actions">
+							<a class="btn btn--ghost" href={signInPath(here)}>
+								Sign in
+							</a>
+						</p>
+					)}
+				</section>
+			)
+		}
+		{
+			(state === "not-found" || state === "released") && (
+				<section class="early__gate" data-testid="early-not-found">
+					<h1>Nothing in early access here</h1>
+					<p>
+						This link doesn't lead to a comic in early access. It may be mistyped, or the comic's
+						early access may have ended.
+					</p>
+					<p class="early__actions">
+						<a class="btn btn--ghost" href="/early">
+							Early access
+						</a>
+						<a class="btn btn--ghost" href="/archive">
+							Archive
+						</a>
+					</p>
+				</section>
+			)
+		}
+		{
+			state === "unavailable" && (
+				<section class="early__gate" data-testid="early-unavailable">
+					<h1>Early access isn't available right now</h1>
+					<p>Please try again in a little while.</p>
+				</section>
+			)
+		}
+	</div>
+	<LocalTimes />
+</Base>
+
+<style>
+	.early {
+		padding-block: var(--spacing-10) var(--spacing-16);
+	}
+
+	.early__comic {
+		max-width: 900px;
+		margin-inline: auto;
+	}
+
+	.early__banner {
+		margin-block-end: var(--spacing-4);
+		padding: var(--spacing-2) var(--spacing-4);
+		border-radius: var(--radius-full);
+		background: var(--color-fill);
+		font-size: var(--font-size-sm);
+		color: var(--color-text-secondary);
+		justify-self: start;
+		width: fit-content;
+	}
+
+	.early__header {
+		margin-block-end: var(--spacing-6);
+	}
+
+	.early__series {
+		color: var(--color-muted);
+		font-size: var(--font-size-sm);
+	}
+
+	.early__notes,
+	.early__more {
+		margin-block-start: var(--spacing-8);
+	}
+
+	.early__gate {
+		display: grid;
+		gap: var(--spacing-4);
+		max-width: 36rem;
+		margin-inline: auto;
+		padding-block: var(--spacing-10);
+	}
+
+	.early__gate h1 {
+		font-size: var(--font-size-3xl);
+	}
+
+	.early__actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--spacing-3);
+	}
+</style>

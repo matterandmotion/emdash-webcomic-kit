@@ -3,6 +3,7 @@
 // Run `pnpm build` first. Exits non-zero on the first failure.
 import { spawn } from "node:child_process";
 import { mkdirSync, rmSync } from "node:fs";
+import { createFixture, earlyAccessChecks } from "./smoke-early.mjs";
 
 const port = process.env.PORT ?? "4931";
 const base = `http://127.0.0.1:${port}`;
@@ -89,6 +90,13 @@ const checks = [
 	],
 	["/no-such-series", 404, null],
 	["/_emdash/api/content/comics", 401, null],
+	// emdash-releases + emdash-payments + emdash-readers (vendored): early
+	// access, the reader pages and the reader guard; see smoke-early.mjs.
+	["/early", 200, /data-testid="early-index-sign-in"/],
+	["/sign-in", 200, /data-readers="email-not-configured"/],
+	// emdash-payments and emdash-bookmarks: installed, no keys, nothing public.
+	["/_emdash/api/plugins/mm-payments/access/me", 401, null, null, "POST"],
+	["/_emdash/api/plugins/mm-bookmarks/state", 401, null, null, "POST"],
 ];
 
 async function waitForServer() {
@@ -128,8 +136,10 @@ try {
 	// from the setup wizard's seed step, which may take several requests.
 	await fetch(`${base}/`);
 	await runSetupSeed();
-	for (const [path, status, pattern, location] of checks) {
-		const response = await fetch(`${base}${path}`, { redirect: "manual" });
+	// Before the page checks, so cached pages are rendered with it in place.
+	const fixture = await createFixture(base, `${dataDir}/data.db`);
+	for (const [path, status, pattern, location, method = "GET"] of checks) {
+		const response = await fetch(`${base}${path}`, { method, redirect: "manual" });
 		const body = await response.text();
 		const ok =
 			response.status === status &&
@@ -172,7 +182,8 @@ try {
 		]);
 		await db.executeBatch(insertStatements(rows));
 		const listed = await (await fetch(`${base}/_emdash/api/comments/comics/${comic.id}`)).json();
-		const page = await (await fetch(`${base}/the-lighthouse/fog`)).text();
+		// A fresh address: the page itself is in the route cache from the checks above.
+		const page = await (await fetch(`${base}/the-lighthouse/fog?after=comment`)).text();
 		commentOk =
 			listed?.data?.items?.some((item) => item.body === "Imported comment") === true &&
 			page.includes("Imported comment");
@@ -181,6 +192,11 @@ try {
 		`${commentOk ? "ok  " : "FAIL"} imported comment shows through the comment API and on the comic page${problem ? `: ${problem}` : ""}`,
 	);
 	if (!commentOk) failed = true;
+
+	await earlyAccessChecks(base, fixture, (ok, label) => {
+		console.log(`${ok ? "ok  " : "FAIL"} ${label}`);
+		if (!ok) failed = true;
+	});
 } catch (error) {
 	console.error(error);
 	failed = true;

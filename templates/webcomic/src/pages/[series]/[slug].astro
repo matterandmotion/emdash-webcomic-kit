@@ -7,6 +7,7 @@ import ComicView from "../../components/ComicView.astro";
 import Discussion from "../../components/Discussion.astro";
 import SeriesNav from "../../components/SeriesNav.astro";
 import Base from "../../layouts/Base.astro";
+import { cachePublic } from "../../lib/cache";
 import { comicPath, getComicBySlug, getSeries, seriesPath } from "../../lib/comics";
 
 const slug = decodeSlug(Astro.params.slug);
@@ -15,6 +16,7 @@ if (!slug) return Astro.rewrite("/404");
 const { comic, cacheHint } = await getComicBySlug(slug);
 if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
 if (!comic) return Astro.rewrite("/404");
+cachePublic(Astro, "entry");
 
 // Comic slugs are unique, so the series segment only has to be right: fix it if not.
 if (comic.series !== Astro.params.series) return Astro.redirect(comicPath(comic), 301);

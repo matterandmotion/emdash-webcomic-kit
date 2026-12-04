@@ -40,6 +40,10 @@ export interface ComicData {
 	thumbnail?: unknown;
 	buy_print_url?: string;
 	buy_original_url?: string;
+	/** Release profile (emdash-releases). */
+	early_access_at?: string | null;
+	access_tier?: string | null;
+	members_only?: boolean | null;
 	publishedAt?: string | Date | null;
 }
 
@@ -51,6 +55,11 @@ export interface SeriesData {
 	series_status?: string;
 	cover?: unknown;
 	reading_direction?: "ltr" | "rtl" | "vertical";
+	/** Release profile (emdash-releases). */
+	early_access_days?: number | null;
+	early_access_tier?: string | null;
+	release_schedule?: string | null;
+	on_hiatus?: boolean | null;
 }
 
 export interface ChapterData {

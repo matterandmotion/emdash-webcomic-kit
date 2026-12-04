@@ -10,14 +10,22 @@
 import { asMedia, originalMediaUrl } from "@matterandmotion/emdash-comics/astro";
 import { type Feed, type FeedImage, feedResponse } from "@matterandmotion/emdash-feeds";
 import type { APIContext } from "astro";
-import { getEmDashCollection, getSiteSettings } from "emdash";
+import { type CacheHint, getEmDashCollection, getSiteSettings } from "emdash";
 import { getSiteLocale } from "../utils/locale";
 import { resolveBlogSiteIdentity } from "../utils/site-identity";
+import { cachePublic } from "./cache";
 import { type ComicData, comicPath, getSeries, getSeriesList, seriesPath } from "./comics";
 
 const ITEMS = 20;
 
 type ResolveMediaUrl = ((storageKey: string) => string) | undefined;
+
+/** Feeds are public: cached, and cleared by tag when the content they list changes. */
+function cacheFeed(context: APIContext, hints: CacheHint[]): void {
+	if (!context.cache?.enabled) return;
+	for (const hint of hints) context.cache.set(hint);
+	cachePublic(context, "feed");
+}
 
 function siteUrl(context: APIContext): URL {
 	return context.site ?? new URL(context.url.origin);
@@ -47,18 +55,21 @@ export async function comicFeedResponse(
 	context: APIContext,
 	seriesSlug?: string,
 ): Promise<Response> {
-	const series = seriesSlug === undefined ? undefined : (await getSeries(seriesSlug)).series;
+	const found = seriesSlug === undefined ? undefined : await getSeries(seriesSlug);
+	const series = found?.series;
 	if (seriesSlug !== undefined && !series) return new Response("Not found", { status: 404 });
 
-	const [settings, { series: allSeries }, { entries }] = await Promise.all([
-		getSiteSettings(),
-		getSeriesList(),
-		getEmDashCollection("comics", {
-			...(series ? { where: { series: series.slug } as never } : {}),
-			orderBy: { published_at: "desc" },
-			limit: ITEMS,
-		}),
-	]);
+	const [settings, { series: allSeries, cacheHint: seriesHint }, { entries, cacheHint }] =
+		await Promise.all([
+			getSiteSettings(),
+			getSeriesList(),
+			getEmDashCollection("comics", {
+				...(series ? { where: { series: series.slug } as never } : {}),
+				orderBy: { published_at: "desc" },
+				limit: ITEMS,
+			}),
+		]);
+	cacheFeed(context, [seriesHint, cacheHint, ...(found ? [found.cacheHint] : [])]);
 	const { siteTitle, siteTagline } = resolveBlogSiteIdentity(settings);
 	const seriesTitles = new Map(allSeries.map((item) => [item.slug, item.title]));
 	const resolve = mediaResolver(context);
@@ -104,10 +115,11 @@ interface PostData {
 
 /** `/rss.xml`: news posts. */
 export async function newsFeedResponse(context: APIContext): Promise<Response> {
-	const [settings, { entries }] = await Promise.all([
+	const [settings, { entries, cacheHint }] = await Promise.all([
 		getSiteSettings(),
 		getEmDashCollection("posts", { orderBy: { published_at: "desc" }, limit: ITEMS }),
 	]);
+	cacheFeed(context, [cacheHint]);
 	const { siteTitle } = resolveBlogSiteIdentity(settings);
 	const resolve = mediaResolver(context);
 	const feed: Feed = {
