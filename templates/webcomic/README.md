@@ -4,7 +4,7 @@ Starter site for a webcomic on EmDash CMS: the content model, a demo comic, and 
 
 ## Plugins
 
-`astro.config.mjs` installs four plugins, all in-process:
+`astro.config.mjs` installs five plugins, all in-process:
 
 | Plugin | Gives the site |
 |---|---|
@@ -12,6 +12,7 @@ Starter site for a webcomic on EmDash CMS: the content model, a demo comic, and 
 | [`emdash-series`](https://github.com/matterandmotion/emdash-plugins/tree/main/packages/series) | Comic numbers, first/previous/next/latest links, and structured data naming each comic's series and number |
 | [`emdash-notify`](https://github.com/matterandmotion/emdash-plugins/tree/main/packages/notify) | Email updates for new comics |
 | [`emdash-engagement`](https://github.com/matterandmotion/emdash-plugins/tree/main/packages/engagement) | Likes and view counts on each comic |
+| [`emdash-releases`](https://github.com/matterandmotion/emdash-plugins/tree/main/packages/releases) | Release schedules and hiatus per series, early access for supporters, and the release slots **Bulk upload** schedules into. Not on npm yet: it's installed from `vendor/`. |
 
 The feeds come from [`emdash-feeds`](https://github.com/matterandmotion/emdash-plugins/tree/main/packages/feeds), a library rather than a plugin. Run `pnpm migrate` once the site is up: it fills in the settings these plugins need (below).
 

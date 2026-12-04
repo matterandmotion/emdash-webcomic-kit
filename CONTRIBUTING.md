@@ -13,6 +13,10 @@ pnpm smoke      # build the template and check it end to end
 pnpm --filter @matterandmotion/webcomic-template dev
 ```
 
+## Unreleased shared packages
+
+Until some `emdash-plugins` packages are on npm, the template installs them from tarballs in `templates/webcomic/vendor/`. With an `emdash-plugins` checkout beside this one (or `EMDASH_PLUGINS_DIR` set to it, on its `main` branch), `pnpm vendor:plugins` rebuilds them and updates the lockfile; commit both. [docs/architecture.md](docs/architecture.md) §7 explains it and how it's undone after publishing.
+
 ## Demo comic
 
 The demo comic's artwork is generated and dedicated to the public domain (CC0). To regenerate it, run `node examples/demo-comic/generate.mjs`.

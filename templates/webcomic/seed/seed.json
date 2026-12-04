@@ -142,8 +142,12 @@
 				},
 				{
 					"slug": "early_access_days",
-					"label": "Early access days",
-					"type": "integer"
+					"label": "Early access (days)",
+					"type": "integer",
+					"validation": {
+						"min": 0,
+						"max": 366
+					}
 				},
 				{
 					"slug": "early_access_tier",
@@ -151,9 +155,24 @@
 					"type": "string"
 				},
 				{
-					"slug": "members_only",
-					"label": "Members only",
+					"slug": "release_schedule",
+					"label": "Release schedule",
+					"type": "string"
+				},
+				{
+					"slug": "on_hiatus",
+					"label": "On hiatus",
 					"type": "boolean"
+				},
+				{
+					"slug": "hiatus_until",
+					"label": "Hiatus until",
+					"type": "datetime"
+				},
+				{
+					"slug": "hiatus_note",
+					"label": "Hiatus note",
+					"type": "string"
 				}
 			]
 		},
@@ -708,7 +727,6 @@
 					"rating": "all-ages",
 					"early_access_days": 7,
 					"early_access_tier": "supporter",
-					"members_only": false,
 					"synopsis": [
 						{
 							"_type": "block",
@@ -735,7 +753,8 @@
 							"name": "Demo Artist",
 							"role": "Story and art"
 						}
-					]
+					],
+					"release_schedule": "Mon, Thu 09:00"
 				}
 			},
 			{
@@ -749,7 +768,6 @@
 					"reading_direction": "ltr",
 					"rating": "all-ages",
 					"early_access_days": 0,
-					"members_only": false,
 					"synopsis": [
 						{
 							"_type": "block",

@@ -24,6 +24,7 @@
 		"@matterandmotion/emdash-engagement": "^0.1.1",
 		"@matterandmotion/emdash-feeds": "^0.1.0",
 		"@matterandmotion/emdash-notify": "^0.2.0",
+		"@matterandmotion/emdash-releases": "file:./vendor/matterandmotion-emdash-releases.tgz",
 		"@matterandmotion/emdash-series": "^0.1.1",
 		"astro": "7.4.13",
 		"emdash": "1.7.0",

@@ -1,0 +1,8 @@
+{
+	"@matterandmotion/emdash-releases": {
+		"file": "matterandmotion-emdash-releases.tgz",
+		"version": "0.0.0",
+		"commit": "bbff4c8789f6cb9e86c1c2379975cb2a38b65a38",
+		"path": "packages/releases"
+	}
+}

@@ -9,6 +9,7 @@ import react from "@astrojs/react";
 import comics from "@matterandmotion/emdash-comics";
 import engagement from "@matterandmotion/emdash-engagement";
 import notify from "@matterandmotion/emdash-notify";
+import releases from "@matterandmotion/emdash-releases";
 import series from "@matterandmotion/emdash-series";
 import { defineConfig } from "astro/config";
 import emdash, { local } from "emdash/astro";
@@ -80,6 +81,9 @@ export default defineConfig({
 	// - emdash-series: numbering, first/previous/next/latest and structured data.
 	// - emdash-notify: email updates for new comics (needs Resend; see the README).
 	// - emdash-engagement: likes, views and popular comics.
+	// - emdash-releases: release schedules, hiatus, early-access windows, and the
+	//   release slots the bulk uploader schedules into. Not on npm yet: the
+	//   template installs it from vendor/ (see docs/architecture.md §7).
 	// `emdash-webcomic migrate` fills in the settings these plugins need.
 	integrations: [
 		react(),
@@ -87,7 +91,7 @@ export default defineConfig({
 			database,
 			storage,
 			...(siteUrl ? { siteUrl } : {}),
-			plugins: [comics(), series, notify, engagement],
+			plugins: [comics(), series, notify, engagement, releases],
 		}),
 	],
 	devToolbar: { enabled: false },

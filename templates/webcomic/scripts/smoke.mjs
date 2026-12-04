@@ -81,6 +81,12 @@ const checks = [
 		/"previous":\{[^}]*"number":1/,
 	],
 	["/_emdash/api/plugins/mm-engagement/counts?collection=comics&ids=none", 200, /"counts"/],
+	// emdash-releases (vendored): the seed gives The Lighthouse a release schedule.
+	[
+		"/_emdash/api/plugins/mm-releases/status?series=the-lighthouse",
+		200,
+		/"found":true[\s\S]*"schedule":"Mon, Thu 09:00/,
+	],
 	["/no-such-series", 404, null],
 	["/_emdash/api/content/comics", 401, null],
 ];

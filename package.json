@@ -16,7 +16,8 @@
 		"check": "pnpm lint && pnpm typecheck && pnpm test",
 		"changeset": "changeset",
 		"release": "pnpm build && changeset publish",
-		"version-packages": "changeset version && node scripts/sync-versions.mjs"
+		"version-packages": "changeset version && node scripts/sync-versions.mjs",
+		"vendor:plugins": "node scripts/vendor-plugins.mjs"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "2.6.9",
