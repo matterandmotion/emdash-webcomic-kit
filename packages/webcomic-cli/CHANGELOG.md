@@ -1,5 +1,11 @@
 # @matterandmotion/emdash-webcomic-cli
 
+## 0.1.1
+
+### Patch Changes
+
+- 49acbe5: `import wordpress` uses `@emdash-cms/gutenberg-to-portable-text` 1.7.0 or later, which keeps the summary of a Details block that has nested content.
+
 ## 0.1.0
 
 ### Minor Changes
