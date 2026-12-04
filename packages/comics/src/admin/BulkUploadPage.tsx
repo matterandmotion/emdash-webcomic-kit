@@ -11,11 +11,18 @@ import {
 	loadExisting,
 	publishComic,
 	recordBatch,
+	releaseReleaseSlots,
+	reserveReleaseSlots,
 	scheduleComic,
 	trashComic,
 	uploadPages,
 } from "./bulk/api.js";
-import { type ComicCollection, findComicCollections, type ManifestLike } from "./bulk/config.js";
+import {
+	type ComicCollection,
+	findComicCollections,
+	type ManifestLike,
+	releasesEnabled,
+} from "./bulk/config.js";
 import { filesFromDrop, fingerprintFiles, fromFileList, type UploadFile } from "./bulk/files.js";
 import { type Batch, batchStatus } from "./bulk/history.js";
 import {
@@ -30,8 +37,16 @@ import {
 	parseLocalDateTime,
 	planRows,
 	type RowOverride,
+	readEarlyAccessDays,
 	utcToZonedTime,
 } from "./bulk/plan.js";
+import {
+	HOLD_MINUTES,
+	holdExpired,
+	reserveSlots,
+	type SlotHold,
+	slotErrorMessage,
+} from "./bulk/slots.js";
 
 interface Option {
 	value: string;
@@ -41,6 +56,14 @@ interface Option {
 interface ChapterOption extends Option {
 	series?: string | undefined;
 }
+
+/** A series, with what `emdash-releases` reads from it. */
+interface SeriesOption extends Option {
+	earlyAccessDays: number;
+	schedule?: string | undefined;
+}
+
+type PublishMode = "draft" | "publish" | "schedule" | "slots";
 
 type BatchAction = "trash" | "delete";
 
@@ -179,7 +202,7 @@ export function BulkUploadPage() {
 	const [loadError, setLoadError] = useState<string | null>(null);
 	const config = configs?.find((item) => item.collection === collection) ?? configs?.[0];
 
-	const [seriesOptions, setSeriesOptions] = useState<Option[]>([]);
+	const [seriesOptions, setSeriesOptions] = useState<SeriesOption[]>([]);
 	const [chapterOptions, setChapterOptions] = useState<ChapterOption[]>([]);
 	const [existing, setExisting] = useState<ExistingIndex | null>(null);
 
@@ -196,7 +219,7 @@ export function BulkUploadPage() {
 	const [titleMode, setTitleMode] = useState<"filename" | "series-number">("filename");
 	const [firstNumber, setFirstNumber] = useState("");
 
-	const [publishMode, setPublishMode] = useState<"draft" | "publish" | "schedule">("draft");
+	const [publishMode, setPublishMode] = useState<PublishMode>("draft");
 	const [start, setStart] = useState("");
 	const [cadenceKind, setCadenceKind] = useState<"days" | "weekdays">("days");
 	const [every, setEvery] = useState("1");
@@ -210,6 +233,14 @@ export function BulkUploadPage() {
 	);
 	const stopRequested = useRef(false);
 
+	// emdash-releases: the release slots held for this upload.
+	const [releases, setReleases] = useState(false);
+	const [hold, setHold] = useState<SlotHold | null>(null);
+	const holdRef = useRef<SlotHold | null>(null);
+	const [reserving, setReserving] = useState(false);
+	const [slotError, setSlotError] = useState<string | null>(null);
+	const [now, setNow] = useState(() => new Date());
+
 	const [history, setHistory] = useState<Batch[]>([]);
 	const [confirm, setConfirm] = useState<{ batch: string; action: BatchAction } | null>(null);
 	const [busy, setBusy] = useState<string | null>(null);
@@ -222,6 +253,7 @@ export function BulkUploadPage() {
 			.then((manifest) => {
 				if (!active) return;
 				const found = findComicCollections(manifest as unknown as ManifestLike);
+				setReleases(releasesEnabled(manifest as unknown as ManifestLike));
 				setTimeZone(manifest.timezone);
 				setStart(defaultStart(manifest.timezone));
 				setConfigs(found);
@@ -266,10 +298,15 @@ export function BulkUploadPage() {
 				if (!active) return;
 				setExisting(entries);
 				setSeriesOptions(
-					seriesEntries.map((entry) => ({
-						value: entry.slug,
-						label: titleOf(entry.data, "title", entry.slug),
-					})),
+					seriesEntries.map((entry) => {
+						const schedule = entry.data.release_schedule;
+						return {
+							value: entry.slug,
+							label: titleOf(entry.data, "title", entry.slug),
+							earlyAccessDays: readEarlyAccessDays(entry.data.early_access_days),
+							schedule: typeof schedule === "string" && schedule.trim() ? schedule : undefined,
+						};
+					}),
 				);
 				setChapterOptions(
 					chapterEntries
@@ -288,8 +325,65 @@ export function BulkUploadPage() {
 		};
 	}, [config, reloadHistory]);
 
+	/** Lets go of the held release slots, if any. */
+	const letGo = useCallback(async () => {
+		const current = holdRef.current;
+		holdRef.current = null;
+		setHold(null);
+		if (!current) return;
+		try {
+			await releaseReleaseSlots(current.tokens);
+		} catch (cause) {
+			setSlotError(
+				`Couldn't let the release slots go; they're freed when the hold runs out: ${message(cause)}`,
+			);
+		}
+	}, []);
+
+	// A hold belongs to one series and collection, and to release-slot mode.
+	useEffect(() => {
+		const current = holdRef.current;
+		if (
+			current &&
+			(publishMode !== "slots" ||
+				current.series !== series ||
+				current.collection !== config?.collection)
+		) {
+			void letGo();
+		}
+	}, [publishMode, series, config, letGo]);
+
+	// Leaving or closing the page lets the slots go too (the hold would run out anyway).
+	useEffect(() => {
+		const onHide = () => {
+			const current = holdRef.current;
+			if (!current) return;
+			holdRef.current = null;
+			setHold(null);
+			releaseReleaseSlots(current.tokens, true).catch(() => undefined);
+		};
+		window.addEventListener("pagehide", onHide);
+		return () => {
+			window.removeEventListener("pagehide", onHide);
+			onHide();
+		};
+	}, []);
+
+	// Keeps a hold's expiry, and what's backdated, current.
+	useEffect(() => {
+		if (!hold && publishMode !== "schedule" && publishMode !== "slots") return;
+		setNow(new Date());
+		const timer = setInterval(() => setNow(new Date()), 15_000);
+		return () => clearInterval(timer);
+	}, [hold, publishMode]);
+
 	const groups = useMemo(() => groupFiles(files, mode), [files, mode]);
-	const seriesTitle = seriesOptions.find((option) => option.value === series)?.label;
+	const selectedSeries = seriesOptions.find((option) => option.value === series);
+	const seriesTitle = selectedSeries?.label;
+	// Release slots and early access need emdash-releases and its date field.
+	const useReleases = releases && Boolean(config?.earlyAccessField);
+	const canUseSlots = useReleases && Boolean(config?.seriesField);
+	const activeHold = hold && !holdExpired(hold, now) ? hold : null;
 	const chaptersForSeries = chapterOptions.filter(
 		(option) => !series || !option.series || option.series === series,
 	);
@@ -316,13 +410,23 @@ export function BulkUploadPage() {
 	const publishing = useMemo((): Publishing => {
 		const time = parseLocalDateTime(start);
 		if (publishMode === "publish") return { mode: "publish" };
+		if (publishMode === "slots") {
+			return { mode: "slots", slots: (activeHold?.slots ?? []).map((at) => new Date(at)) };
+		}
 		if (publishMode !== "schedule" || !time) return { mode: "draft" };
 		const cadence: Cadence =
 			cadenceKind === "days"
 				? { kind: "days", every: Math.max(1, Number.parseInt(every, 10) || 1) }
 				: { kind: "weekdays", days: weekdays };
 		return { mode: "schedule", start: time, cadence, timeZone };
-	}, [publishMode, start, cadenceKind, every, weekdays, timeZone]);
+	}, [publishMode, start, cadenceKind, every, weekdays, timeZone, activeHold]);
+	const slots = publishMode === "slots";
+	const timed = publishMode === "schedule" || slots;
+	// Another collection, or emdash-releases switched off: no slots to use.
+	useEffect(() => {
+		if (slots && !canUseSlots) setPublishMode("draft");
+	}, [slots, canUseSlots]);
+	const earlyAccessDays = useReleases && timed ? (selectedSeries?.earlyAccessDays ?? 0) : undefined;
 
 	const rows: PlannedRow<UploadFile>[] = useMemo(
 		() =>
@@ -337,17 +441,35 @@ export function BulkUploadPage() {
 							existing: existing.entries,
 							fingerprints: existing.fingerprints,
 							publishing,
+							earlyAccessDays,
+							now,
 						},
 						overrides,
 					)
 				: [],
-		[existing, groups, config, series, seriesTitle, titleMode, startNumber, overrides, publishing],
+		[
+			existing,
+			groups,
+			config,
+			series,
+			seriesTitle,
+			titleMode,
+			startNumber,
+			overrides,
+			publishing,
+			earlyAccessDays,
+			now,
+		],
 	);
 	const toCreate = rows.filter((row) => row.state === "new");
 	const missingSeries = Boolean(config?.seriesField) && !series;
 	const badSchedule =
 		publishMode === "schedule" &&
 		(!startTime || (cadenceKind === "weekdays" && weekdays.length === 0));
+	// Release-slot mode: how many more slots the rows to create need.
+	const slotsNeeded =
+		publishMode === "slots" ? Math.max(0, toCreate.length - (activeHold?.slots.length ?? 0)) : 0;
+	const seriesName = seriesTitle ?? "This series";
 
 	const formatDate = (date: Date) =>
 		new Intl.DateTimeFormat(undefined, {
@@ -387,8 +509,52 @@ export function BulkUploadPage() {
 		setResults(new Map());
 	}
 
+	/**
+	 * Holds the series' next free release times in emdash-releases, enough for
+	 * every comic to create (more on top of a hold that's too short). A failure
+	 * lets go of whatever it reserved.
+	 */
+	async function reserve() {
+		if (!config || !series || slotsNeeded === 0) return;
+		setSlotError(null);
+		setReserving(true);
+		try {
+			let current = holdRef.current;
+			if (current && holdExpired(current)) {
+				await letGo();
+				current = null;
+			}
+			const wanted = toCreate.length - (current?.slots.length ?? 0);
+			const outcome = await reserveSlots(
+				(request) => reserveReleaseSlots(config.collection, series, request),
+				{ collection: config.collection, series },
+				wanted,
+				current,
+			);
+			holdRef.current = outcome.hold;
+			setHold(outcome.hold);
+			setNow(new Date());
+			if (!outcome.ok) {
+				setSlotError(slotErrorMessage(outcome.error, seriesName));
+				await letGo();
+			}
+		} catch (cause) {
+			setSlotError(message(cause));
+			await letGo();
+		} finally {
+			setReserving(false);
+		}
+	}
+
 	async function run() {
 		if (!config || toCreate.length === 0) return;
+		if (slots) {
+			const current = holdRef.current;
+			if (!current || holdExpired(current) || toCreate.some((row) => !row.releaseAt)) {
+				setSlotError("The release slots aren't held any more. Reserve them again.");
+				return;
+			}
+		}
 		const batch: BatchInput = {
 			id: crypto.randomUUID(),
 			collection: config.collection,
@@ -435,7 +601,8 @@ export function BulkUploadPage() {
 					step("Publishing");
 					await publishComic(config.collection, createdId);
 				} else if (row.releaseAt) {
-					if (isDue(row.releaseAt)) {
+					// A reserved slot is always scheduled, even if its time came during the upload.
+					if (!slots && isDue(row.releaseAt)) {
 						step("Publishing (backdated)");
 						await publishComic(config.collection, createdId, row.releaseAt);
 					} else {
@@ -452,6 +619,9 @@ export function BulkUploadPage() {
 			}
 		}
 		setProgress(null);
+		// Scheduling at a held time ended that slot's hold; let go of the rest
+		// (comics that failed, or weren't created after "Stop after this one").
+		if (slots) await letGo();
 		setRunning(false);
 		if (recordError) {
 			setBatchError(
@@ -728,9 +898,15 @@ export function BulkUploadPage() {
 							options={[
 								{ value: "draft", label: "Save as drafts" },
 								{ value: "publish", label: "Publish now" },
-								{ value: "schedule", label: "Release on a schedule" },
+								...(canUseSlots
+									? [{ value: "slots", label: "In the series' next release slots" }]
+									: []),
+								{
+									value: "schedule",
+									label: canUseSlots ? "On a schedule of my own" : "Release on a schedule",
+								},
 							]}
-							onChange={(value) => setPublishMode(value as "draft" | "publish" | "schedule")}
+							onChange={(value) => setPublishMode(value as PublishMode)}
 						/>
 					</div>
 					{publishMode === "schedule" && (
@@ -793,6 +969,31 @@ export function BulkUploadPage() {
 						</Text>
 					</>
 				)}
+				{publishMode === "slots" && (
+					<Text variant="secondary" size="sm">
+						{selectedSeries?.schedule
+							? `${seriesName} comes out on its release schedule, “${selectedSeries.schedule}”. `
+							: series
+								? `${seriesName} has no release schedule yet: set one in the series' Release schedule field, such as “Mon, Thu 09:00”, and publish it. `
+								: "Choose a series to use its release schedule. "}
+						Reserving holds the series' next free release times for {HOLD_MINUTES} minutes, so no
+						other upload takes them. Times this upload doesn't use are let go.
+					</Text>
+				)}
+				{useReleases && timed && series && (
+					<Text variant="secondary" size="sm">
+						{earlyAccessDays
+							? `Supporters can read each comic ${earlyAccessDays} ${earlyAccessDays === 1 ? "day" : "days"} before its release (the series' early access). emdash-releases sets its early-access time when it's scheduled.`
+							: `${seriesName} has no early access (its Early access days are empty), so each comic opens to everyone at its release.`}
+					</Text>
+				)}
+				{releases && !config.earlyAccessField && (
+					<Text variant="secondary" size="sm">
+						emdash-releases is installed, but {config.label.toLowerCase()} have no early_access_at
+						field yet, so release slots and early access are off. Run `emdash-webcomic migrate` to
+						add the release fields.
+					</Text>
+				)}
 			</section>
 
 			<section style={styles.section}>
@@ -817,7 +1018,8 @@ export function BulkUploadPage() {
 									<th style={styles.cell}>Title</th>
 									<th style={styles.cell}>Slug</th>
 									{config.numberField && <th style={styles.cell}>No.</th>}
-									{publishMode === "schedule" && <th style={styles.cell}>Release</th>}
+									{timed && <th style={styles.cell}>Release</th>}
+									{earlyAccessDays !== undefined && <th style={styles.cell}>Early access</th>}
 									<th style={styles.cell}>Status</th>
 								</tr>
 							</thead>
@@ -861,11 +1063,16 @@ export function BulkUploadPage() {
 												/>
 											</td>
 											{config.numberField && <td style={styles.cell}>{row.number ?? "–"}</td>}
-											{publishMode === "schedule" && (
+											{timed && (
 												<td style={styles.cell}>
 													{row.releaseAt
-														? `${formatDate(row.releaseAt)}${isDue(row.releaseAt) ? " (backdated)" : ""}`
+														? `${formatDate(row.releaseAt)}${!slots && isDue(row.releaseAt) ? " (backdated)" : ""}`
 														: "–"}
+												</td>
+											)}
+											{earlyAccessDays !== undefined && (
+												<td style={styles.cell}>
+													{row.earlyAccessAt ? formatDate(row.earlyAccessAt) : "–"}
 												</td>
 											)}
 											<td style={styles.cell}>
@@ -896,18 +1103,55 @@ export function BulkUploadPage() {
 					</div>
 				)}
 
+				{slots && hold && !running && (
+					<Text variant="secondary" size="sm">
+						{activeHold
+							? `${activeHold.slots.length} release ${activeHold.slots.length === 1 ? "slot" : "slots"} held until ${formatDate(new Date(activeHold.expiresAt))}${activeHold.schedule ? ` (${activeHold.schedule})` : ""}. Create the comics before then, or cancel to let the slots go.`
+							: `The hold on the release slots ran out at ${formatDate(new Date(hold.expiresAt))}. Reserve them again.`}
+					</Text>
+				)}
+				{slotError && <Banner variant="error" title="Release slots" description={slotError} />}
+
 				<div style={styles.row}>
-					<Button
-						variant="primary"
-						onClick={() => void run()}
-						disabled={
-							running || reading !== null || toCreate.length === 0 || missingSeries || badSchedule
-						}
-					>
-						{running
-							? "Creating…"
-							: `Create ${toCreate.length} ${toCreate.length === 1 ? "comic" : "comics"}`}
-					</Button>
+					{slots && slotsNeeded > 0 && !running ? (
+						<Button
+							variant="primary"
+							onClick={() => void reserve()}
+							disabled={
+								reserving ||
+								reading !== null ||
+								toCreate.length === 0 ||
+								missingSeries ||
+								!selectedSeries?.schedule
+							}
+						>
+							{reserving
+								? "Reserving…"
+								: `Reserve ${slotsNeeded}${activeHold ? " more" : ""} release ${slotsNeeded === 1 ? "slot" : "slots"}`}
+						</Button>
+					) : (
+						<Button
+							variant="primary"
+							onClick={() => void run()}
+							disabled={
+								running ||
+								reading !== null ||
+								toCreate.length === 0 ||
+								missingSeries ||
+								badSchedule ||
+								(slots && slotsNeeded > 0)
+							}
+						>
+							{running
+								? "Creating…"
+								: `Create ${toCreate.length} ${toCreate.length === 1 ? "comic" : "comics"}`}
+						</Button>
+					)}
+					{slots && hold && !running && (
+						<Button variant="secondary" onClick={() => void letGo()} disabled={reserving}>
+							Cancel and let the slots go
+						</Button>
+					)}
 					{running && (
 						<Button
 							variant="secondary"

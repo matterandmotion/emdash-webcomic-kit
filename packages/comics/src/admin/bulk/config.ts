@@ -6,6 +6,8 @@
 /** The parts of EmDash's admin manifest this reads. */
 export interface ManifestLike {
 	timezone?: string | undefined;
+	/** Installed plugins by ID. */
+	plugins?: Record<string, { enabled?: boolean | undefined }> | undefined;
 	collections: Record<
 		string,
 		{
@@ -34,9 +36,20 @@ export interface ComicCollection {
 	chapterField?: string | undefined;
 	chaptersCollection?: string | undefined;
 	numberField?: string | undefined;
+	/** `early_access_at`, the release profile's date field, when the collection has it. */
+	earlyAccessField?: string | undefined;
 }
 
 const PLUGIN = "mm-comics";
+
+/** `emdash-releases`, as the site's config installs it. */
+export const RELEASES_PLUGIN = "mm-releases";
+
+/** Whether `emdash-releases` is installed and enabled, so release slots and early access apply. */
+export function releasesEnabled(manifest: ManifestLike): boolean {
+	const plugin = manifest.plugins?.[RELEASES_PLUGIN];
+	return plugin !== undefined && plugin.enabled !== false;
+}
 
 function optionString(options: unknown, key: string): string | undefined {
 	if (!options || typeof options !== "object" || Array.isArray(options)) return undefined;
@@ -63,6 +76,7 @@ export function findComicCollections(manifest: ManifestLike): ComicCollection[] 
 		const series = byWidget("series") ?? named("series", "string");
 		const chapter = byWidget("chapter") ?? named("chapter", "string");
 		const number = named("number", "number");
+		const earlyAccess = named("early_access_at", "datetime");
 		const existing = (slug: string | undefined) =>
 			slug && manifest.collections[slug] ? slug : undefined;
 
@@ -81,6 +95,7 @@ export function findComicCollections(manifest: ManifestLike): ComicCollection[] 
 				? existing(optionString(chapter[1].options, "collection") ?? "chapters")
 				: undefined,
 			numberField: number?.[0],
+			earlyAccessField: earlyAccess?.[0],
 		});
 	}
 	return found;

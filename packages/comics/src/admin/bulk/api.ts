@@ -22,8 +22,10 @@ import { readPages, toImageValue, type UploadedMedia } from "../media.js";
 import { splitTallImage } from "../slice.js";
 import type { PageItem } from "../types.js";
 import type { ComicCollection } from "./config.js";
+import { RELEASES_PLUGIN } from "./config.js";
 import { type Batch, type EntryState, parseBatches } from "./history.js";
 import type { ExistingEntry } from "./plan.js";
+import { HOLD_MINUTES, type ReserveRequest, type ReserveResponse } from "./slots.js";
 
 /** Stops runaway paging on a very large collection. */
 const MAX_ENTRIES = 20_000;
@@ -212,4 +214,50 @@ export async function recordBatch(batch: BatchInput): Promise<void> {
 		body: JSON.stringify(batch),
 	});
 	await parseApiResponse(response, "Couldn't record the upload");
+}
+
+const RELEASES = `${API_BASE}/plugins/${RELEASES_PLUGIN}`;
+
+/**
+ * Asks `emdash-releases` to hold the series' next free release times
+ * (`slots/reserve`, administrators only). A refusal comes back as
+ * `{ ok: false, error }`; other failures throw.
+ */
+export async function reserveReleaseSlots(
+	collection: string,
+	series: string,
+	request: ReserveRequest,
+): Promise<ReserveResponse> {
+	const response = await apiFetch(`${RELEASES}/slots/reserve`, {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({ collection, series, minutes: HOLD_MINUTES, ...request }),
+	});
+	if (response.status === 403) return { ok: false, error: "forbidden" };
+	const data = (await parseApiResponse(response, "Couldn't reserve release slots")) as unknown;
+	if (!data || typeof data !== "object" || typeof (data as { ok?: unknown }).ok !== "boolean") {
+		throw new Error("emdash-releases sent an answer this page doesn't understand");
+	}
+	return data as ReserveResponse;
+}
+
+/**
+ * Lets go of the slots a `slots/reserve` call still holds (`slots/release`).
+ * `keepalive` lets the request finish while the page is closing.
+ */
+export async function releaseReleaseSlots(
+	tokens: readonly string[],
+	keepalive = false,
+): Promise<void> {
+	await Promise.all(
+		tokens.map(async (token) => {
+			const response = await apiFetch(`${RELEASES}/slots/release`, {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ token }),
+				keepalive,
+			});
+			await parseApiResponse(response, "Couldn't let the release slots go");
+		}),
+	);
 }
