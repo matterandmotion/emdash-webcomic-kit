@@ -89,6 +89,7 @@ With the site running, `pnpm doctor` checks it's set up the way the kit expects 
 ## Tests
 
 - `pnpm smoke` (at the repo root) builds the site for Node and checks it on a fresh database, including early access for anonymous visitors, the reader guard with a reader's token, and which pages the route cache keeps.
+- `pnpm leaks` (at the repo root, after `pnpm smoke`) runs the leak suite on that build: anonymous visitors, readers and supporters, with sessions and bearer tokens, must never see unpublished comics, posts or their images through any page, feed, sitemap, search, API, MCP or the route cache, while supporters read early access. See [`e2e/README.md`](../../e2e/README.md).
 - `node e2e/early-access.mjs --start` (at the repo root) runs the dev server and goes through a reader's sign-up by email, the reader guard, early access refused and then granted, and the redirect at release.
 
 ## Builds

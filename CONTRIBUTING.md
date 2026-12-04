@@ -10,6 +10,7 @@ You need Node 22.16 or newer and pnpm 11.
 pnpm install
 pnpm check      # lint, typecheck and tests
 pnpm smoke      # build the template and check it end to end
+pnpm leaks      # the leak suite, on the build pnpm smoke made (e2e/README.md)
 pnpm --filter @matterandmotion/webcomic-template dev
 node e2e/early-access.mjs --start   # reader accounts and early access, on the dev server (not in CI)
 ```

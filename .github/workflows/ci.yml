@@ -29,7 +29,8 @@ jobs:
       - run: pnpm test
 
   # Builds the webcomic template for Node, runs its setup seed (demo comic
-  # included) and checks pages, redirects, sitemap, feeds and images.
+  # included) and checks pages, redirects, sitemap, feeds and images, then
+  # runs the leak suite on the same build (e2e/README.md).
   template:
     runs-on: ubuntu-latest
     steps:
@@ -41,3 +42,5 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm smoke
+      - name: Leak suite (no unpublished comic reaches anyone without access)
+        run: pnpm leaks
