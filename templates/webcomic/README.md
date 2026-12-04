@@ -44,7 +44,9 @@ Readers subscribe at `/subscribe` and confirm by email; every email links to a p
 
 Either way, set `EMDASH_ENCRYPTION_KEY` first (a Worker secret on Cloudflare) if you save a password or API key in the admin: EmDash encrypts it with that key. Keep a copy with your backups.
 
-Until one is set up, the form answers that email updates aren't set up yet. Comics are sent by a task that runs every minute: on Cloudflare that's the cron trigger in `wrangler.jsonc`. The plugin's README covers bounces and its other settings.
+Until one is set up, the form answers that email updates aren't set up yet.
+
+**On Cloudflare, redeploy after saving the site's email settings.** Each running copy of the site reads which email provider to use when it starts, and saving the settings only updates the copy that handled the save, so until the others restart some requests still find no email set up. A redeploy restarts them all. Comics are sent by a task that runs every minute: on Cloudflare that's the cron trigger in `wrangler.jsonc`. The plugin's README covers bounces and its other settings.
 
 ## Old links
 
