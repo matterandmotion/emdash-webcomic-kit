@@ -19,7 +19,7 @@ const noStore = (response) => {
 };
 
 /** Stores an emdash-readers email-link token (hash only) for `email`. */
-function storeToken(databasePath, { email, userId = null, purpose }) {
+export function storeToken(databasePath, { email, userId = null, purpose }) {
 	const token = randomBytes(32).toString("base64url");
 	const hash = createHash("sha256").update(token).digest("hex");
 	const now = Date.now();
@@ -52,7 +52,7 @@ function rows(databasePath, sql, ...params) {
 }
 
 /** Signs a new reader in; returns their session cookie and user. */
-async function signIn(base, databasePath, email) {
+export async function signIn(base, databasePath, email) {
 	const token = storeToken(databasePath, { email });
 	const response = await fetch(`${base}/_emdash/api/auth/readers/verify`, {
 		method: "POST",

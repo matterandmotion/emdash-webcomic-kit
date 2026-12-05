@@ -1,0 +1,117 @@
+---
+/**
+ * A button that buys one product (emdash-payments) with Stripe Checkout:
+ * `checkout/product` for signed-in readers, `checkout/guest` for visitors who
+ * aren't signed in when the site takes guest payments, the sign-in page
+ * otherwise. emdash-payments has components for tiers (SupportButton) and
+ * tips (TipJar) but none for products yet, so this follows SupportButton's
+ * steps. The markup holds nothing about the reader.
+ */
+import { signInPath } from "../lib/early";
+import { PAYMENTS_PLUGIN_ID } from "../lib/support";
+
+interface Props {
+	product: { slug: string; name: string };
+	/** Whether a reader is signed in (the support page isn't cached). */
+	signedIn: boolean;
+	/** Whether visitors who aren't signed in may pay as guests. */
+	guest: boolean;
+}
+
+const { product, signedIn, guest } = Astro.props;
+const endpoint = `/_emdash/api/plugins/${encodeURIComponent(PAYMENTS_PLUGIN_ID)}`;
+---
+
+<div
+	class="product-buy"
+	data-product-buy
+	data-endpoint={endpoint}
+	data-product={product.slug}
+	data-signed-in={signedIn ? "1" : "0"}
+	data-guest={guest ? "1" : "0"}
+	data-sign-in={signInPath(Astro.url.pathname)}
+>
+	<button type="button" class="btn" data-product-buy-button>Buy {product.name}</button>
+	<p class="product-buy__status" role="status" aria-live="polite" data-product-buy-status></p>
+</div>
+
+<style>
+	.product-buy {
+		display: grid;
+		gap: var(--spacing-2);
+		justify-items: start;
+	}
+
+	.product-buy__status:empty {
+		display: none;
+	}
+
+	.product-buy__status {
+		color: light-dark(#b42318, #f97066);
+		font-size: var(--font-size-sm);
+	}
+</style>
+
+<script>
+	type Answer = { ok?: boolean; url?: unknown; error?: string };
+
+	const MESSAGES: Record<string, string> = {
+		"not-configured": "Payments aren't set up on this site yet.",
+		"unknown-product": "This isn't available right now.",
+		"no-price": "This isn't available right now.",
+		"rate-limited": "Too many attempts. Please wait a few minutes and try again.",
+		"stripe-error": "The payment provider didn't answer. Please try again.",
+		busy: "Many people are paying right now. Please try again in a few minutes.",
+		network: "Network error. Please check your connection and try again.",
+	};
+
+	async function call(endpoint: string, route: string, body: Record<string, unknown>): Promise<Answer> {
+		try {
+			const response = await fetch(`${endpoint}/${route}`, {
+				method: "POST",
+				credentials: "same-origin",
+				headers: { "content-type": "application/json", "X-EmDash-Request": "1" },
+				body: JSON.stringify(body),
+			});
+			if (response.status === 401) return { ok: false, error: "sign-in" };
+			const json = (await response.json().catch(() => null)) as {
+				data?: Answer;
+				error?: { code?: string };
+			} | null;
+			if (!response.ok) return { ok: false, error: json?.error?.code ?? "error" };
+			return json?.data ?? { ok: false, error: "error" };
+		} catch {
+			return { ok: false, error: "network" };
+		}
+	}
+
+	for (const root of document.querySelectorAll<HTMLElement>("[data-product-buy]")) {
+		const button = root.querySelector<HTMLButtonElement>("[data-product-buy-button]");
+		const status = root.querySelector<HTMLElement>("[data-product-buy-status]");
+		const { endpoint = "", product = "", signIn = "/sign-in" } = root.dataset;
+		button?.addEventListener("click", async () => {
+			const label = button.textContent;
+			button.disabled = true;
+			button.textContent = "Opening checkout…";
+			if (status) status.textContent = "";
+			let answer: Answer = { ok: false, error: "sign-in" };
+			if (root.dataset.signedIn === "1") answer = await call(endpoint, "checkout/product", { product });
+			if (answer.error === "sign-in") {
+				if (root.dataset.guest !== "1") {
+					location.href = signIn;
+					return;
+				}
+				answer = await call(endpoint, "checkout/guest", { kind: "product", product });
+			}
+			if (answer.ok && typeof answer.url === "string" && /^https:\/\//.test(answer.url)) {
+				location.href = answer.url;
+				return;
+			}
+			button.disabled = false;
+			button.textContent = label;
+			if (status)
+				status.textContent =
+					MESSAGES[answer.error ?? ""] ?? "Something went wrong. Please try again.";
+		});
+	}
+</script>

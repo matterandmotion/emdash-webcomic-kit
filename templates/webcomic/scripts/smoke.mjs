@@ -5,6 +5,7 @@ import { spawn } from "node:child_process";
 import { mkdirSync, rmSync } from "node:fs";
 import { accountChecks } from "./smoke-account.mjs";
 import { createFixture, earlyAccessChecks } from "./smoke-early.mjs";
+import { supportChecks } from "./smoke-support.mjs";
 
 const port = process.env.PORT ?? "4931";
 const base = `http://127.0.0.1:${port}`;
@@ -95,6 +96,10 @@ const checks = [
 	// access, the reader pages and the reader guard; see smoke-early.mjs.
 	["/early", 200, /data-testid="early-index-sign-in"/],
 	["/sign-in", 200, /data-readers="email-not-configured"/],
+	// emdash-payments' pages (see smoke-support.mjs).
+	["/support", 200, /data-testid="support"/],
+	["/account/emails/confirm", 200, /data-mm-payments="email-confirm-missing"/],
+	["/feed/supporters.xml", 404, null],
 	// emdash-payments and emdash-bookmarks: installed, no keys, nothing public.
 	["/_emdash/api/plugins/mm-payments/access/me", 401, null, null, "POST"],
 	["/_emdash/api/plugins/mm-bookmarks/state", 401, null, null, "POST"],
@@ -203,6 +208,11 @@ try {
 	});
 
 	await accountChecks(base, `${dataDir}/data.db`, (ok, label) => {
+		console.log(`${ok ? "ok  " : "FAIL"} ${label}`);
+		if (!ok) failed = true;
+	});
+
+	await supportChecks(base, `${dataDir}/data.db`, fixture, (ok, label) => {
 		console.log(`${ok ? "ok  " : "FAIL"} ${label}`);
 		if (!ok) failed = true;
 	});

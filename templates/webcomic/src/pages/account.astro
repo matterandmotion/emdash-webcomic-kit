@@ -4,19 +4,27 @@
 // AccountShell: who is signed in, the "Your data" section (export and delete)
 // and the sign-out button. Inside it, the template adds what the reader keeps
 // on this site (emdash-bookmarks, read in-process as the reader): where they
-// left off in each series, their bookmarks and the series they follow.
+// left off in each series, their bookmarks and the series they follow; then
+// their membership (emdash-payments' account components): memberships and
+// the billing portal, the other email addresses they pay with, and their
+// private feed of early-access comics.
 // Personal, so it sends `private, no-store` and never calls cachePublic().
 import {
 	getBookmarks,
 	getContinueReading,
 	getFollows,
 } from "@matterandmotion/emdash-bookmarks/astro";
+import { getMyAccess } from "@matterandmotion/emdash-payments/astro";
+import LinkedEmails from "@matterandmotion/emdash-payments/components/LinkedEmails.astro";
+import Memberships from "@matterandmotion/emdash-payments/components/Memberships.astro";
+import PrivateFeed from "@matterandmotion/emdash-payments/components/PrivateFeed.astro";
 import { getReader } from "@matterandmotion/emdash-readers/astro";
 import AccountShell from "@matterandmotion/emdash-readers/components/AccountShell.astro";
 import ReaderLayout from "../layouts/Reader.astro";
 import { noStore } from "../lib/cache";
 import { type ComicData, comicPath, getSeriesList, seriesPath } from "../lib/comics";
-import { signInPath } from "../lib/early";
+import { SIGN_IN_PATH, SUPPORT_PATH, signInPath } from "../lib/early";
+import { PAYMENTS_PLUGIN_ID, SUPPORTER_FEED_PATH } from "../lib/support";
 
 const reader = getReader(Astro);
 if (!reader) {
@@ -29,12 +37,16 @@ noStore(Astro);
 
 const COMICS = "comics";
 const after = Astro.url.searchParams.get("bookmarks");
-const [reading, bookmarks, follows, { series }] = await Promise.all([
+const [reading, bookmarks, follows, { series }, membership] = await Promise.all([
 	getContinueReading<ComicData>(Astro, { limit: 6 }),
 	getBookmarks<ComicData>(Astro, { collection: COMICS, limit: 20, cursor: after }),
 	getFollows(Astro, { limit: 50 }),
 	getSeriesList(),
+	getMyAccess(Astro, { pluginId: PAYMENTS_PLUGIN_ID }),
 ]);
+// Back from Stripe Checkout (payments' successPath, /account?support=thanks).
+const thanks = Astro.url.searchParams.get("support") === "thanks";
+const supporter = (membership?.tiers.length ?? 0) > 0;
 const titles = new Map(series.map((item) => [item.slug, item.title]));
 const seriesTitle = (slug: string | null | undefined) => (slug ? (titles.get(slug) ?? slug) : "");
 const places = reading.filter((item) => item.collection === COMICS);
@@ -44,6 +56,14 @@ const followed = follows.items.filter((item) => item.collection === COMICS);
 <ReaderLayout title="Your account" description="Your account on this site.">
 	<div class="account" data-testid="account">
 		<AccountShell reader={reader}>
+			{
+				thanks && (
+					<p class="account-thanks" role="status" data-testid="account-thanks">
+						Thank you for supporting the comic! Your membership shows below as soon as the payment
+						goes through, usually within a minute.
+					</p>
+				)
+			}
 			<section class="readers-section account-section" data-testid="account-continue" aria-labelledby="continue-title">
 				<h2 id="continue-title">Continue reading</h2>
 				{
@@ -142,12 +162,47 @@ const followed = follows.items.filter((item) => item.collection === COMICS);
 				</p>
 			</section>
 
-			{/*
-			  Stage 2 of P2-09b (emdash-payments' account components) goes here:
-			  - Membership: <Memberships /> with the billing portal;
-			  - Linked emails: <LinkedEmails />;
-			  - Private supporter feed: <PrivateFeed /> (the feed URL, rotate and revoke).
-			*/}
+			<section class="readers-section account-section" data-testid="account-membership" aria-labelledby="membership-title">
+				<h2 id="membership-title">Membership</h2>
+				<Memberships
+					access={membership}
+					pluginId={PAYMENTS_PLUGIN_ID}
+					supportPath={SUPPORT_PATH}
+					signInPath={SIGN_IN_PATH}
+				/>
+			</section>
+
+			<section class="readers-section account-section" data-testid="account-emails" aria-labelledby="emails-title">
+				<h2 id="emails-title">Email addresses</h2>
+				<LinkedEmails
+					pluginId={PAYMENTS_PLUGIN_ID}
+					labels={{
+						intro:
+							"Pay with another email address, such as your Patreon or Ko-fi one? Add it here, and memberships paid with it count on this account.",
+					}}
+				/>
+			</section>
+
+			<section class="readers-section account-section" data-testid="account-feed" aria-labelledby="feed-title">
+				<h2 id="feed-title">Private feed</h2>
+				{
+					supporter ? (
+						<PrivateFeed
+							feedPath={SUPPORTER_FEED_PATH}
+							pluginId={PAYMENTS_PLUGIN_ID}
+							labels={{
+								intro:
+									"Follow the comics in early access in your feed reader, with your own private address. It works while you're a supporter. Keep it to yourself: anyone with it can read the feed.",
+							}}
+						/>
+					) : (
+						<p class="readers-muted" data-testid="account-feed-supporters">
+							Supporters get a private feed of the comics in early access, for their feed reader.{" "}
+							<a href={SUPPORT_PATH}>Become a supporter</a>
+						</p>
+					)
+				}
+			</section>
 		</AccountShell>
 	</div>
 </ReaderLayout>
@@ -206,6 +261,13 @@ const followed = follows.items.filter((item) => item.collection === COMICS);
 	.account-toggle[aria-pressed="true"] .account-toggle__off,
 	.account-toggle:not([aria-pressed="true"]) .account-toggle__on {
 		display: none;
+	}
+
+	.account-thanks {
+		padding: var(--spacing-3) var(--spacing-4);
+		border-radius: var(--radius);
+		background: var(--color-fill);
+		color: var(--color-text);
 	}
 
 	.account-more {

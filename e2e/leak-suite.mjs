@@ -11,8 +11,8 @@
 //   node e2e/leak-suite.mjs --remote --base https://<site> --fixture leak-fixture.json
 //
 // The runner (leak-lib.mjs) and the probes (leak-probe.mjs) are copies of
-// emdash-plugins' e2e files; this file holds the template's pages and
-// content. See e2e/README.md.
+// emdash-plugins' e2e files; this file holds the template's pages, content
+// and its own checks (supporter-only comments). See e2e/README.md.
 import { block, DAY, pngBytes, runLeakSuite, upload } from "./leak-lib.mjs";
 
 const SERIES = "the-lighthouse"; // seed: 7 days of early access, tier "supporter"
@@ -172,6 +172,65 @@ async function createFixtures({ base, admin, api, stamp }) {
 	};
 }
 
+/**
+ * Supporter-only comments (emdash-payments): with the rule on for comics
+ * (payments' `supporterCommentCollections`, off by default), a comment on the
+ * published comic is refused for anonymous visitors and for a signed-in
+ * Subscriber without a tier, and taken from the supporter; the comic page
+ * says the rule is on. Local mode only: it turns the rule on and posts a
+ * comment.
+ */
+async function supporterComments({ base, ids, fx, remote, check, skip, request }) {
+	if (remote) return skip("supporter-only comments", "remote mode writes nothing");
+	const comic = fx.published;
+	if (!comic?.id || !ids.admin)
+		return skip("supporter-only comments", "no published comic or admin token");
+	const saved = await request(base, "PUT", "/_emdash/api/admin/plugins/mm-payments/settings", {
+		bearer: ids.admin,
+		json: { values: { supporterCommentCollections: "comics" } },
+	});
+	if (
+		!check(
+			`the payments setting saves (${saved.status})`,
+			saved.status === 200,
+			saved.text.slice(0, 300),
+		)
+	)
+		return;
+	// The plugin keeps the rule for 30 seconds per process; any payments route
+	// that reads the settings refreshes it, as the support page's checkout
+	// options do.
+	await request(base, "GET", "/support");
+	// A fresh address: the comic's page is in the route cache from the probes.
+	const page = await request(base, "GET", `/${comic.series ?? SERIES}/${comic.slug}?leak=comments`);
+	check(
+		`the comic page says comments are for supporters (${page.status})`,
+		page.status === 200 &&
+			/data-supporters-only="true"/.test(page.text) &&
+			/data-discussion-form[^>]*hidden/.test(page.text),
+	);
+	const post = (identity) =>
+		request(base, "POST", `/_emdash/api/comments/comics/${comic.id}`, {
+			...identity,
+			json: { authorName: "Leak suite", authorEmail: "leak@example.test", body: "Comment probe" },
+		});
+	const anonymous = await post({});
+	check(
+		`an anonymous comment on a comic is refused (${anonymous.status} ${anonymous.json?.error?.code ?? ""})`,
+		anonymous.status === 403 && anonymous.json?.error?.code === "COMMENT_REJECTED",
+	);
+	const subscriber = await post({ cookie: ids.reader.cookie });
+	check(
+		`a Subscriber without a tier is refused too (${subscriber.status} ${subscriber.json?.error?.code ?? ""})`,
+		subscriber.status === 403 && subscriber.json?.error?.code === "COMMENT_REJECTED",
+	);
+	const supporter = await post({ cookie: ids.supporter.cookie });
+	check(
+		`supporter control: the supporter's comment is taken (${supporter.status})`,
+		supporter.status === 201,
+	);
+}
+
 await runLeakSuite({
 	name: "webcomic template",
 	siteDir: new URL("../templates/webcomic/", import.meta.url).pathname,
@@ -212,6 +271,10 @@ await runLeakSuite({
 		["listing", "/tag/opinion"],
 		["listing", "/account"],
 		["listing", "/subscribe"],
+		["listing", "/support"],
+		["listing", "/account/emails/confirm"],
+		["listing", "/account/emails/confirm?token=leaksuite-not-a-token"],
+		["listing", "/account/name"],
 		["feed", "/feed.xml"],
 		["feed", `/${SERIES}/feed.xml`],
 		["feed", "/rss.xml"],
@@ -230,12 +293,14 @@ await runLeakSuite({
 		`/${SERIES}/feed.xml`,
 		"/sitemap.xml",
 	],
-	/** Private supporter feeds (emdash-payments feed tokens): skipped while they answer 404. */
+	/** Private supporter feeds (emdash-payments feed tokens); the template has one, so it's required. */
 	supporterFeeds: [
 		{
 			path: "/feed/supporters.xml",
 			tokenRoute: "/_emdash/api/plugins/mm-payments/feeds/token",
+			required: true,
 		},
 	],
 	createFixtures,
+	checks: [supporterComments],
 });

@@ -1,6 +1,6 @@
 # Webcomic template
 
-Starter site for a webcomic on EmDash CMS: the content model, a demo comic, and the comic reader, archive and admin tools from [`@matterandmotion/emdash-comics`](../../packages/comics/README.md), with reader accounts, bookmarks and "continue reading", and early access for supporters, who get an email when a comic opens to them. In the admin, the comic collections and the **Bulk upload** page share a **Comics** folder in the sidebar. The support page, the account page's membership sections, and supporter feeds come next (see `docs/architecture.md`).
+Starter site for a webcomic on EmDash CMS: the content model, a demo comic, and the comic reader, archive and admin tools from [`@matterandmotion/emdash-comics`](../../packages/comics/README.md), with reader accounts, bookmarks and "continue reading", and supporters: a support page (tiers, tips and products), early access, an email when a comic opens to them, a private feed of it, and, if you want, comments for supporters only. In the admin, the comic collections and the **Bulk upload** page share a **Comics** folder in the sidebar.
 
 ## Plugins
 
@@ -13,7 +13,7 @@ Starter site for a webcomic on EmDash CMS: the content model, a demo comic, and 
 | [`emdash-notify`](https://github.com/matterandmotion/emdash-plugins/tree/main/packages/notify) | Email updates for new comics, and emails to supporters when a comic opens to them early |
 | [`emdash-engagement`](https://github.com/matterandmotion/emdash-plugins/tree/main/packages/engagement) | Likes and view counts on each comic |
 | [`emdash-releases`](https://github.com/matterandmotion/emdash-plugins/tree/main/packages/releases) | Release schedules and hiatus per series, early access for supporters, and the release slots **Bulk upload** schedules into |
-| [`emdash-payments`](https://github.com/matterandmotion/emdash-plugins/tree/main/packages/payments) | Supporter tiers (Stripe, Patreon, Ko-fi) and the check behind early access: does this reader hold the tier? |
+| [`emdash-payments`](https://github.com/matterandmotion/emdash-plugins/tree/main/packages/payments) | Supporter tiers (Stripe, Patreon, Ko-fi), tips and products, and the check behind early access: does this reader hold the tier? Also the support page's and account page's components, private feed tokens and supporter-only comments |
 | [`emdash-readers`](https://github.com/matterandmotion/emdash-plugins/tree/main/packages/readers) | Reader accounts: sign-in by emailed link, the `/sign-in` and `/account` pages, account export and deletion, and the reader guard in `src/middleware.ts` |
 | [`emdash-bookmarks`](https://github.com/matterandmotion/emdash-plugins/tree/main/packages/bookmarks) | Readers' bookmarks, reading progress and follows: the buttons on comic and series pages, "continue reading", and the lists on `/account` |
 
@@ -36,14 +36,17 @@ The feeds come from [`emdash-feeds`](https://github.com/matterandmotion/emdash-p
 | `/subscribe/confirm`, `/subscribe/manage` | Where the links in those emails lead |
 | `/sitemap.xml` | Canonical URLs (replaces EmDash's default sitemap) |
 | `/early` | What supporters can read now. Signed-out visitors get a sign-in link; readers without the tier see how many comics are waiting, not which |
-| `/early/<series>/<slug>` | A comic in early access, for readers who hold its tier. Others see when it comes out and a sign-in or support link, never its title or pages. After release it redirects to `/<series>/<slug>` |
-| `/account` | The reader's account (`src/pages/account.astro`, built on `emdash-readers`' `AccountShell`): where they left off in each series, their bookmarks, the series they follow, "Your data" (export and delete) and sign-out |
+| `/early/<series>/<slug>` | A comic in early access, for readers who hold its tier. Others see when it comes out and a "for supporters" panel (`emdash-payments`' `Locked`: the tier, a support link, a sign-in link), never its title or pages. After release it redirects to `/<series>/<slug>` |
+| `/support` | Becoming a supporter: each tier with its button (Stripe Checkout, monthly or yearly), a tip jar, products, links to your Patreon and Ko-fi pages, and the supporter wall (see "Support and membership") |
+| `/feed/supporters.xml?token=…` | A supporter's private RSS feed of the comics they can read early (see "Support and membership") |
+| `/account/emails/confirm` | Where the link that adds another email address to an account leads |
+| `/account` | The reader's account (`src/pages/account.astro`, built on `emdash-readers`' `AccountShell`): where they left off in each series, their bookmarks, the series they follow, their display name (for comments), their membership (with Stripe's billing portal), the other email addresses they pay with, their private feed, "Your data" (export and delete) and sign-out |
 | `/sign-in`, `/sign-out`, `/account/export`, `/account/delete` | Reader accounts (`emdash-readers`), in the site's layout (`src/layouts/Reader.astro`) |
 | `/posts`, `/pages/<slug>`, `/rss.xml`, `/search` | News, pages, the news feed and search, from EmDash's blog template |
 
 Every page advertises the comic and news feeds; series and comic pages add their series' feed.
 
-**Series slugs.** Series live at `/<series>`, so a series can't take the name of one of the site's own top-level pages (`archive`, `early`, `feed.xml`, `subscribe`, …) or the reader pages (`account`, `sign-in`, `sign-out`). `pnpm migrate` lists them in `emdash-series`' **Reserved series slugs** setting, and the plugin refuses to publish a series that uses one. Run it again after adding a top-level page.
+**Series slugs.** Series live at `/<series>`, so a series can't take the name of one of the site's own top-level pages (`archive`, `early`, `feed`, `feed.xml`, `subscribe`, `support`, …) or the reader pages (`account`, `sign-in`, `sign-out`). `pnpm migrate` lists them in `emdash-series`' **Reserved series slugs** setting, and the plugin refuses to publish a series that uses one. Run it again after adding a top-level page.
 
 ## Reader accounts and early access
 
@@ -57,7 +60,7 @@ A comic gets early access when it's **scheduled** and its series has **Early acc
 
 **Bookmarks and "continue reading".** Comic pages have **Bookmark** and **Follow series** buttons, series pages a **Follow series** button and a "Continue reading" line, and the home page a "Continue reading" list of the series the reader is part-way through. Opening a comic's page records it as the place to continue that series from. These pages are cached and the same for everyone, so the buttons start unpressed and `src/scripts/reading.ts` loads the reader's state in the browser (`emdash-bookmarks`' browser script). Signed-out visitors' bookmarks, follows and places are kept in their browser and move to their account the first time they load a page signed in. `/account` lists them from the server, with buttons to remove them. Following a series keeps it in that list; email updates are `/subscribe`'s.
 
-**Caching.** Public pages are cached (in memory on Node, Cloudflare's cache on Workers) for a few minutes; EmDash clears them when their content changes. Each one says so by calling `cachePublic()` from `src/lib/cache.ts`. Pages that differ per reader (`/early`, the reader pages, `/subscribe`) send `Cache-Control: private, no-store` and never call it: the cache keeps one copy per address for everyone, and only anonymous visits are stored. A cached page is the anonymous one, so signed-in readers see it too: keep personal touches off cached pages, or load them in the browser.
+**Caching.** Public pages are cached (in memory on Node, Cloudflare's cache on Workers) for a few minutes; EmDash clears them when their content changes. Each one says so by calling `cachePublic()` from `src/lib/cache.ts`. Pages that differ per reader (`/early`, the reader pages, `/subscribe`, `/support`, the private feed) send `Cache-Control: private, no-store` and never call it: the cache keeps one copy per address for everyone, and only anonymous visits are stored. A cached page is the anonymous one, so signed-in readers see it too: keep personal touches off cached pages, or load them in the browser.
 
 ## Email updates
 
@@ -71,6 +74,22 @@ Either way, set `EMDASH_ENCRYPTION_KEY` first (a Worker secret on Cloudflare) if
 Until one is set up, the form answers that email updates aren't set up yet.
 
 **On Cloudflare, redeploy after saving the site's email settings.** Each running copy of the site reads which email provider to use when it starts, and saving the settings only updates the copy that handled the save, so until the others restart some requests still find no email set up. A redeploy restarts them all. Comics are sent by a task that runs every minute: on Cloudflare that's the cron trigger in `wrangler.jsonc`. The plugin's README covers bounces and its other settings.
+
+## Support and membership
+
+`emdash-payments` keeps the tiers, products and tips; set it up (Stripe, Patreon, Ko-fi) as its [README](https://github.com/matterandmotion/emdash-plugins/tree/main/packages/payments) explains. The template's pages use its components, styled from the design tokens in `src/styles/payments.css`:
+
+- **`/support`** lists the tiers with a **Support as …** button each (Stripe Checkout; a monthly or yearly choice when a tier has both prices; Stripe's billing portal for readers who already pay through Stripe; nothing to buy for a tier the reader holds another way). Visitors who aren't signed in pay as guests, or sign in when guest checkout is off. Once Stripe is set up it also has a tip jar (payments' tip settings) and a **Buy** button per product. Payments' default return addresses already match: back to `/account?support=thanks`, which thanks the reader, or to `/support` when they cancel. The footer links to the page.
+- **Patreon and Ko-fi.** Payments keeps no addresses of your pages there, so put them in `src/lib/support.ts` (`SUPPORT_ELSEWHERE`); `/support` links to each one that's set. With a Turnstile secret key in payments' settings (for guest checkout), put the matching site key in `TURNSTILE_SITE_KEY` there too, or visitors are asked to sign in instead of paying as guests.
+- **The supporter wall.** With payments' **Supporter wall** on, `/support` thanks the latest public Ko-fi supporters (names and messages, as text).
+- **`/account`** adds **Membership** (the reader's tiers, where they pay and when it renews or ends, **Manage billing** for Stripe, links for Patreon and Ko-fi), **Email addresses** (other addresses they pay with, such as their Patreon email: each is confirmed through a link to `/account/emails/confirm`, and only then counts) and **Private feed** (below).
+- **The locked panel.** Readers without access to a comic in early access see payments' `Locked` panel: the tier it needs, **Become a supporter** and, signed out, **Sign in**.
+
+**Private feed.** Supporters follow early access in their feed reader at `/feed/supporters.xml?token=…`: **Show my feed address** on `/account` makes their token, **Get a new address** replaces it (the old one stops working at once) and **Turn off** deletes it. The feed lists the comics in early access the supporter's tier opens now, linking to `/early/<series>/<slug>`, and nothing to anyone else: a missing, wrong, replaced or deleted token, or a membership that ended, gets the same `404`. It's never cached, and the token works only while its owner is a supporter. Readers without a tier see what it's for instead.
+
+**Supporter-only comments (off by default).** To let only supporters comment on comics, set payments' **Supporter-only comments** to `comics` (in the admin, **Plugins → Payments**; add `posts` for news), and optionally **Tier needed to comment** to a tier's slug. The plugin then refuses comments there from anyone but supporters and staff (Contributors and up), within 30 seconds. Comic pages are cached, so the page only says that the rule is on, and the browser shows supporters the form, other readers a **Become a supporter** link and visitors a **Sign in** link (`src/components/Discussion.astro`, `src/lib/comments.ts`). Cached comic pages catch up with a changed setting within about five minutes.
+
+**Comments and display names.** EmDash posts a signed-in reader's comment under their account's name, and readers choose that name when they first sign in or on `/account` (`emdash-readers`' **Display name** section). On every page with comments, a signed-in reader sees who they comment as instead of name and email fields; a reader without a name gets a **Choose a display name** link to `/account`, which brings them back to the comments once it's saved.
 
 ## Supporter emails
 
@@ -110,8 +129,8 @@ With the site running, `pnpm doctor` checks it's set up the way the kit expects 
 
 ## Tests
 
-- `pnpm smoke` (at the repo root) builds the site for Node and checks it on a fresh database, including early access for anonymous visitors, the reader guard with a reader's token, which pages the route cache keeps, the bookmark buttons' markup, and the account page signed in: its lists, export, deletion and sign-out.
-- `pnpm leaks` (at the repo root, after `pnpm smoke`) runs the leak suite on that build: anonymous visitors, readers and supporters, with sessions and bearer tokens, must never see unpublished comics, posts or their images through any page, feed, sitemap, search, API, MCP or the route cache, while supporters read early access. See [`e2e/README.md`](../../e2e/README.md).
+- `pnpm smoke` (at the repo root) builds the site for Node and checks it on a fresh database, including early access for anonymous visitors, the reader guard with a reader's token, which pages the route cache keeps, the bookmark buttons' markup, the account page signed in (its lists, export, deletion and sign-out), and supporting: `/support` with and without a tier, the account page's membership sections, the email confirmation page, the private feed (tokens, rotation, revocation, `404`s) and supporter-only comments turned on and off.
+- `pnpm leaks` (at the repo root, after `pnpm smoke`) runs the leak suite on that build: anonymous visitors, readers and supporters, with sessions and bearer tokens, must never see unpublished comics, posts or their images through any page, feed, sitemap, search, API, MCP or the route cache, while supporters read early access (also through their private feed); with supporter-only comments on, comments from visitors and readers without a tier are refused. See [`e2e/README.md`](../../e2e/README.md).
 - `node e2e/early-access.mjs --start` (at the repo root) runs the dev server and goes through a reader's sign-up by email, the reader guard, early access refused and then granted, and the redirect at release.
 
 ## Builds
