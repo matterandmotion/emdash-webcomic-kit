@@ -26,7 +26,7 @@ It's free and open source (MIT). There are no paid tiers.
 | `@matterandmotion/emdash-readers` | Reader accounts with magic-link sign-in, account pages, data export and deletion |
 | `@matterandmotion/emdash-bookmarks` | Bookmarks, continue reading, follows |
 | `@matterandmotion/emdash-notify` | "Email me when there's a new page," per series, and early-access emails to supporters |
-| `@matterandmotion/emdash-engagement` | Likes, views, top lists, reading analytics |
+| `@matterandmotion/emdash-engagement` | Likes, views, top lists |
 | `@matterandmotion/emdash-feeds` | RSS, Atom and JSON Feed with images, per series, and private supporter feeds |
 
 ## Where it runs
