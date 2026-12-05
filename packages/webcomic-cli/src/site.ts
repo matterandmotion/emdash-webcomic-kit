@@ -346,6 +346,16 @@ export class Site {
 		return settings.available === true;
 	}
 
+	/**
+	 * The site's chosen address: the deployment's (`siteUrl`, `EMDASH_SITE_URL`
+	 * or `SITE_URL`), else the **Site URL** in Settings → General; null when
+	 * neither is set. EmDash uses it for links in emails and from plugins.
+	 */
+	async siteOrigin(): Promise<string | null> {
+		const domain = await this.request<{ siteOrigin?: unknown }>("GET", "settings/domain");
+		return typeof domain.siteOrigin === "string" && domain.siteOrigin ? domain.siteOrigin : null;
+	}
+
 	/** Calls a plugin's route (`POST /_emdash/api/plugins/<id>/<route>`) and returns its data. */
 	pluginRoute<T>(id: string, route: string, body: Record<string, unknown> = {}): Promise<T> {
 		return this.request("POST", `plugins/${encodeURIComponent(id)}/${route}`, body);

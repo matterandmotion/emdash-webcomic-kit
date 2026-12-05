@@ -1,15 +1,21 @@
 import type { Change } from "./plan.js";
 import { RELEASES_PLUGIN_ID } from "./releases.js";
-import { type KitOptions, PAYMENTS_PLUGIN_ID, READERS_PLUGIN_ID } from "./requirements.js";
+import {
+	type KitOptions,
+	NOTIFY_PLUGIN_ID,
+	PAYMENTS_PLUGIN_ID,
+	READERS_PLUGIN_ID,
+	SUPPORTER_EMAILS_PLUGIN_ID,
+} from "./requirements.js";
 import type { PluginSettings, Site } from "./site.js";
 import { explain, type Part } from "./state.js";
 
 /**
  * Early access and reader accounts: what `doctor` checks and `migrate` sets up
- * when a site installs emdash-releases, emdash-payments or emdash-readers. It
- * reads only what the plugins show an administrator (tier names, setup
- * problems, which sign-in providers exist, whether email works), never a
- * secret setting.
+ * when a site installs emdash-releases, emdash-payments, emdash-readers or the
+ * supporter-email task. It reads only what the plugins and EmDash show an
+ * administrator (tier names, setup problems, which sign-in providers exist,
+ * whether email works, the site's address), never a secret setting.
  */
 
 export interface SupporterState {
@@ -26,6 +32,14 @@ export interface SupporterState {
 	readerProvider: Part<boolean> | null;
 	/** Whether the site can send email (sign-in links need it); null without emdash-readers. */
 	emailAvailable: Part<boolean> | null;
+	/** Whether the supporter early-access email task (`mm-supporter-emails`) is installed. */
+	supporterEmails: boolean;
+	notify: boolean;
+	/**
+	 * The site's chosen address (null when none is set), which links in
+	 * supporter emails need; null without the supporter-email task.
+	 */
+	siteOrigin: Part<string | null> | null;
 }
 
 async function part<T>(read: () => Promise<T>): Promise<Part<T>> {
@@ -81,6 +95,7 @@ export async function readSupporterState(
 	const releases = installed.has(RELEASES_PLUGIN_ID);
 	const payments = installed.has(PAYMENTS_PLUGIN_ID);
 	const readers = installed.has(READERS_PLUGIN_ID);
+	const supporterEmails = installed.has(SUPPORTER_EMAILS_PLUGIN_ID);
 	return {
 		releases,
 		payments,
@@ -114,6 +129,9 @@ export async function readSupporterState(
 				? await part(async () => (await site.authProviders()).includes(READERS_PROVIDER_ID))
 				: null,
 		emailAvailable: readers && checks ? await part(() => site.emailAvailable()) : null,
+		supporterEmails,
+		notify: installed.has(NOTIFY_PLUGIN_ID),
+		siteOrigin: supporterEmails && checks ? await part(() => site.siteOrigin()) : null,
 	};
 }
 

@@ -39,13 +39,14 @@ Reads the site and reports each check as passed (✓), to look at (!), failed (�
 | Reader guard | When the project installs `emdash-readers`: `src/middleware.ts` imports `readerGuard` from `@matterandmotion/emdash-readers/middleware` and calls it. Without it, reader accounts (Subscribers) can list the whole media library, images of unreleased comics included, so this check fails |
 | Cloudflare config | When there's a `wrangler.jsonc`: D1 bound as `DB` with a `database_id`, R2 bound as `MEDIA`, a cron trigger (for scheduled comics and queued emails), and `EMDASH_SITE_URL` (EmDash needs the site's address when the site is built, or Cloudflare doesn't resize images; the webcomic template reads it from `vars`) |
 | Site | It can reach the site and sign in, and as whom |
-| Plugins | `mm-comics` is active (required), and `mm-series` (recommended), `mm-notify`, `mm-engagement`, `mm-releases`, `mm-payments`, `mm-readers` and `mm-bookmarks` |
+| Plugins | `mm-comics` is active (required), and `mm-series` (recommended), `mm-notify`, `mm-engagement`, `mm-releases`, `mm-payments`, `mm-readers`, `mm-bookmarks` and `mm-supporter-emails` |
 | Content model | The collections and fields the packages declare, including which must be indexed or searchable |
 | Release fields | When `emdash-releases` is installed: its release profile, on comics (`early_access_at`, `access_tier`, `members_only`) and on series (`early_access_days`, `early_access_tier`, `release_schedule`, `on_hiatus`, `hiatus_until`, `hiatus_note`) |
 | Taxonomies | Characters, locations, comic tags and content warnings exist and apply to comics |
 | Plugin settings | The settings `migrate` would set (below) |
 | Reader sign-in | When `emdash-readers` is installed: its sign-in provider is registered (`authProviders`), and the site can send email, which sign-in links need |
 | Early access | When `emdash-releases` or `emdash-payments` is installed: both are, with `emdash-readers`, since readers sign in and payments decides who reads early; every tier a series' early access asks for (`early_access_tier`, or releases' `defaultTier`) exists in payments; and the setup problems payments lists for an administrator, such as a missing key or a tier nobody can get yet. It never reads a key |
+| Supporter emails | When the site has `emdash-notify`'s supporter-email task (`supporterEmails()`, plugin `mm-supporter-emails`): `emdash-releases`, `emdash-payments` and `emdash-notify` are installed too, and the site has an address (`EMDASH_SITE_URL`, or the Site URL in Settings → General) for the links in the emails. Without one they go to the address the site was set up at, if EmDash recorded one, or aren't sent |
 | Series addresses | No series has the same slug as one of the site's own top-level pages, or a page a plugin adds (series live at `/<series>`) |
 | Navigation index | The composite index behind first/previous/next/latest links |
 

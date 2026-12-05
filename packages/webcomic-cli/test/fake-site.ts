@@ -48,6 +48,8 @@ export interface FakeSiteState {
 	authProviders: string[];
 	/** Whether the site can send email (`settings/email`). */
 	emailAvailable: boolean;
+	/** The site's chosen address (`settings/domain`), or null when none is set. */
+	siteOrigin: string | null;
 }
 
 export interface FakeEntry {
@@ -117,6 +119,7 @@ export function createFakeSite(
 		paymentProblems: [],
 		authProviders: (options.plugins ?? []).includes("mm-readers") ? ["readers"] : [],
 		emailAvailable: true,
+		siteOrigin: "https://comic.example",
 	};
 	if (state.plugins.some((plugin) => plugin.id === "mm-releases")) {
 		state.settings.set("mm-releases", {
@@ -251,6 +254,9 @@ export function createFakeSite(
 				authMode: "passkey",
 				providers: state.authProviders.map((id) => ({ id, label: id })),
 			});
+		}
+		if (path === "settings/domain" && method === "GET") {
+			return ok({ configuredUrl: state.siteOrigin, siteOrigin: state.siteOrigin });
 		}
 		if (path === "settings/email" && method === "GET") {
 			return ok({ available: state.emailAvailable, providers: [] });

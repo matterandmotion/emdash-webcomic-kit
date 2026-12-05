@@ -10,6 +10,7 @@ import bookmarks from "@matterandmotion/emdash-bookmarks";
 import comics from "@matterandmotion/emdash-comics";
 import engagement from "@matterandmotion/emdash-engagement";
 import notify from "@matterandmotion/emdash-notify";
+import { supporterEmails } from "@matterandmotion/emdash-notify/supporters";
 import payments from "@matterandmotion/emdash-payments";
 import readers from "@matterandmotion/emdash-readers";
 import releases from "@matterandmotion/emdash-releases";
@@ -57,6 +58,8 @@ async function platform() {
 			siteUrl: process.env.EMDASH_SITE_URL ?? (await wranglerVar(configPath, "EMDASH_SITE_URL")),
 		};
 	}
+	// No `siteUrl` here: on Node, EmDash reads EMDASH_SITE_URL from the
+	// server's environment when it runs, so one build works at any address.
 	const { default: node } = await import("@astrojs/node");
 	const { sqlite } = await import("emdash/db");
 	return {
@@ -79,6 +82,19 @@ const reader = readers({
 	layout: "./src/layouts/Reader.astro",
 	purgeTargets: ["mm-bookmarks", "mm-payments", "mm-notify"],
 });
+
+// Supporter early-access emails (emdash-notify): when a comic opens to
+// supporters early (emdash-releases), email the readers who hold its tier
+// (emdash-payments), once each, with a link to its early-access page. The
+// `mm-supporter-emails` plugin runs the task on EmDash's own cron every five
+// minutes: one code path on Node and on Cloudflare, where EmDash's cron runs
+// from the every-minute trigger in wrangler.jsonc. notify's README also shows
+// running it from a Worker Cron Trigger of its own instead (src/worker.ts);
+// the template doesn't, because a site should use one or the other, and the
+// plugin also works on Node. The links must be absolute, so the site needs its
+// address: EMDASH_SITE_URL (see "Your site's address" in the README);
+// `emdash-webcomic doctor` warns without one.
+const earlyAccessEmails = supporterEmails({ earlyPath: "/early/{series}/{slug}" });
 
 export default defineConfig({
 	output: "server",
@@ -103,7 +119,8 @@ export default defineConfig({
 	// - emdash-comics (native): the comic page editor, bulk upload, comic blocks
 	//   and searchable transcripts. Its reader components are imported by the pages.
 	// - emdash-series: numbering, first/previous/next/latest and structured data.
-	// - emdash-notify: email updates for new comics (needs Resend; see the README).
+	// - emdash-notify: email updates for new comics (Resend or the site's own
+	//   email; see the README), and supporter emails (above).
 	// - emdash-engagement: likes, views and popular comics.
 	// - emdash-releases: release schedules, hiatus, early-access windows, and the
 	//   release slots the bulk uploader schedules into.
@@ -112,8 +129,9 @@ export default defineConfig({
 	// - emdash-bookmarks: readers' bookmarks, reading progress and follows.
 	// - emdash-readers (native): the reader-sign-in settings, with its sign-in
 	//   provider below.
-	// releases, payments, readers and bookmarks aren't on npm yet: the template
-	// installs them from vendor/ (see docs/architecture.md §7).
+	// releases, payments, readers and bookmarks aren't on npm yet, and notify's
+	// supporter emails aren't released: the template installs them from vendor/
+	// (see docs/architecture.md §7).
 	// `emdash-webcomic migrate` fills in the settings these plugins need.
 	integrations: [
 		react(),
@@ -121,7 +139,17 @@ export default defineConfig({
 			database,
 			storage,
 			...(siteUrl ? { siteUrl } : {}),
-			plugins: [comics(), series, notify, engagement, releases, payments, bookmarks, reader.plugin],
+			plugins: [
+				comics(),
+				series,
+				notify,
+				engagement,
+				releases,
+				payments,
+				bookmarks,
+				reader.plugin,
+				earlyAccessEmails,
+			],
 			authProviders: [reader.authProvider],
 		}),
 		reader.integration,

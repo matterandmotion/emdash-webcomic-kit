@@ -9,6 +9,9 @@ import { RELEASES_PLUGIN_ID, releaseDefinitions } from "./releases.js";
 export const PAYMENTS_PLUGIN_ID = "mm-payments";
 export const READERS_PLUGIN_ID = "mm-readers";
 export const BOOKMARKS_PLUGIN_ID = "mm-bookmarks";
+export const NOTIFY_PLUGIN_ID = "mm-notify";
+/** The supporter early-access email task, `supporterEmails()` from `@matterandmotion/emdash-notify/supporters`. */
+export const SUPPORTER_EMAILS_PLUGIN_ID = "mm-supporter-emails";
 /** The package whose middleware `doctor` looks for. */
 export const READERS_PACKAGE = "@matterandmotion/emdash-readers";
 
@@ -90,7 +93,7 @@ export const KIT_PLUGINS: readonly KitPlugin[] = [
 		purpose: "numbering, first/previous/next/latest navigation and structured data",
 	},
 	{
-		id: "mm-notify",
+		id: NOTIFY_PLUGIN_ID,
 		package: "@matterandmotion/emdash-notify",
 		need: "optional",
 		purpose: "email updates for new comics",
@@ -124,6 +127,12 @@ export const KIT_PLUGINS: readonly KitPlugin[] = [
 		package: "@matterandmotion/emdash-bookmarks",
 		need: "optional",
 		purpose: "readers' bookmarks, reading progress and follows",
+	},
+	{
+		id: SUPPORTER_EMAILS_PLUGIN_ID,
+		package: "@matterandmotion/emdash-notify/supporters",
+		need: "optional",
+		purpose: "emails supporters when a comic opens to them early",
 	},
 ];
 

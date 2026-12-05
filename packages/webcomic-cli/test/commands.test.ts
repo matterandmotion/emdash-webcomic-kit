@@ -396,6 +396,40 @@ describe("with reader accounts and early access", () => {
 		expect(byId("reader-sign-in")).toBeUndefined();
 	});
 
+	it("warns when supporter emails are on and the site has no address", async () => {
+		const site = createFakeSite({ plugins: [...PHASE2, "mm-notify", "mm-supporter-emails"] });
+		site.siteOrigin = null;
+		const { byId } = await doctor(site);
+		expect(byId("plugins")?.details).toContain("mm-supporter-emails: active");
+		const emails = byId("supporter-emails");
+		expect(emails).toMatchObject({ status: "warn" });
+		expect(emails?.details.join(" ")).toContain("No site address is set");
+		expect(emails?.fix).toContain("EMDASH_SITE_URL");
+		expect(site.log).toContain("GET settings/domain");
+
+		site.siteOrigin = "https://comic.example";
+		const again = await doctor(site);
+		expect(again.byId("supporter-emails")).toMatchObject({
+			status: "ok",
+			details: ["Links in supporter emails go to https://comic.example."],
+		});
+	});
+
+	it("warns when supporter emails lack a plugin they join, and skips the check without them", async () => {
+		const site = createFakeSite({ plugins: ["mm-comics", "mm-releases", "mm-supporter-emails"] });
+		const { byId } = await doctor(site);
+		expect(byId("supporter-emails")?.status).toBe("warn");
+		expect(byId("supporter-emails")?.details[0]).toContain(
+			"without emdash-payments, emdash-notify",
+		);
+
+		const without = createFakeSite({ plugins: [...PHASE2, "mm-notify"] });
+		without.siteOrigin = null;
+		const result = await doctor(without);
+		expect(result.byId("supporter-emails")).toBeUndefined();
+		expect(without.log).not.toContain("GET settings/domain");
+	});
+
 	it("migrate reserves the plugins' pages and creates the missing tier, after a dry run", async () => {
 		const site = earlySite();
 		const dry = await run(["migrate", "--dry-run"], site);

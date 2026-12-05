@@ -336,6 +336,49 @@ function earlyAccessCheck(supporters: SupporterState): Check | null {
 	return check("early-access", title, status, details, fix);
 }
 
+/**
+ * Supporter early-access emails (`supporterEmails()` from emdash-notify, the
+ * `mm-supporter-emails` task): it joins emdash-releases, emdash-payments and
+ * emdash-notify, and the links in its emails must be absolute, so the site
+ * needs its address. Without one, notify refuses to queue them
+ * (`no-site-url`) and nobody is emailed.
+ */
+function supporterEmailsCheck(supporters: SupporterState): Check | null {
+	if (!supporters.supporterEmails) return null;
+	const title = "Supporter emails";
+	const details: string[] = [];
+	let status: CheckStatus = "ok";
+	let fix: string | undefined;
+	const missing = [
+		supporters.releases ? null : "emdash-releases",
+		supporters.payments ? null : "emdash-payments",
+		supporters.notify ? null : "emdash-notify",
+	].filter((name): name is string => name !== null);
+	if (missing.length > 0) {
+		details.push(
+			`mm-supporter-emails is installed without ${missing.join(", ")}, so it can't email anyone: it reads early-access comics from emdash-releases and their supporters from emdash-payments, and sends through emdash-notify.`,
+		);
+		status = "warn";
+		fix = `Add ${missing.map((name) => `@matterandmotion/${name}`).join(", ")} to the plugins in astro.config, or remove supporterEmails().`;
+	}
+	const origin = supporters.siteOrigin;
+	if (origin && !origin.ok) {
+		details.push(`Couldn't read the site's address: ${origin.error}`);
+	} else if (origin?.ok && !origin.value) {
+		details.push(
+			"No site address is set (EMDASH_SITE_URL or the Site URL setting). Links in supporter emails then go to the address the site was set up at, if EmDash recorded one, and with none emdash-notify sends no supporter emails (no-site-url).",
+		);
+		if (status === "ok") {
+			status = "warn";
+			fix =
+				"Set EMDASH_SITE_URL to the site's address (https://…): in wrangler.jsonc `vars` on Cloudflare, in the server's environment on Node. Or set the Site URL in Settings → General in the admin.";
+		}
+	} else if (origin?.ok) {
+		details.push(`Links in supporter emails go to ${origin.value}.`);
+	}
+	return check("supporter-emails", title, status, details, fix);
+}
+
 async function seriesSlugCheck(
 	site: Site,
 	routes: readonly string[],
@@ -498,7 +541,11 @@ export async function runDoctor(input: DoctorInput): Promise<Check[]> {
 		kit,
 		releasesSettings?.ok ? releasesSettings.value : undefined,
 	);
-	for (const result of [readerSignInCheck(supporters), earlyAccessCheck(supporters)]) {
+	for (const result of [
+		readerSignInCheck(supporters),
+		earlyAccessCheck(supporters),
+		supporterEmailsCheck(supporters),
+	]) {
 		if (result) checks.push(result);
 	}
 
