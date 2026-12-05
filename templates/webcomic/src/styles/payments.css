@@ -76,3 +76,8 @@
 	border-radius: var(--radius-full);
 	font-size: var(--font-size-sm);
 }
+
+.mm-payments.mm-payments-links {
+	gap: var(--spacing-3);
+	margin: 0;
+}

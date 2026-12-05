@@ -7,7 +7,8 @@
 // does for comments), then makes the content through the REST API, so
 // EmDash's and the plugins' own code paths run: a comic with its own image is
 // scheduled three days out, and emdash-releases opens its early-access window
-// (The Lighthouse has seven days of early access in the seed).
+// (The Lighthouse has seven days of early access in the seed). A second comic
+// goes through early access and is published, so its early link redirects.
 //
 // The end-to-end script (e2e/early-access.mjs) covers what needs a session and
 // a supporter: sign-up by email, the support prompt, and reading the comic.
@@ -122,14 +123,41 @@ export async function createFixture(base, databasePath) {
 	await call("POST", `content/comics/${item.id}/schedule`, {
 		scheduledAt: new Date(Date.now() + 3 * DAY).toISOString(),
 	});
+	// The window opens in a hook that may finish after the response. Every
+	// reader without access sees the same locked page whether it's open or
+	// not, so ask emdash-releases' hub route (administrators only).
+	const windowState = async (entrySlug, until) => {
+		let state;
+		for (let i = 0; i < 40; i++) {
+			state = (
+				await call("POST", "plugins/mm-releases/gated/entry", {
+					collection: "comics",
+					slug: entrySlug,
+				})
+			)?.state;
+			if (until(state)) break;
+			await new Promise((resolve) => setTimeout(resolve, 250));
+		}
+		return state;
+	};
 	const path = `/early/${SERIES}/${slug}`;
-	// The window opens in a hook that may finish after the response.
-	for (let i = 0; i < 40; i++) {
-		const page = await (await fetch(`${base}${path}`)).text();
-		if (page.includes('data-state="locked"')) break;
-		await new Promise((resolve) => setTimeout(resolve, 250));
-	}
-	return { admin, reader, slug, path, mediaId: media.id, canary };
+	const opened = await windowState(slug, (state) => state === "open");
+	if (opened !== "open") throw new Error(`the early-access window didn't open: ${opened}`);
+
+	// Out of early access: scheduled (its window opens), then published.
+	const releasedSlug = `smoke-released-${stamp}`;
+	const { item: released } = await call("POST", "content/comics", {
+		slug: releasedSlug,
+		data: { title: `Smoke released ${stamp}`, series: SERIES },
+	});
+	await call("POST", `content/comics/${released.id}/schedule`, {
+		scheduledAt: new Date(Date.now() + 3 * DAY).toISOString(),
+	});
+	await windowState(releasedSlug, (state) => state === "open");
+	await call("POST", `content/comics/${released.id}/publish`, {});
+	const out = await windowState(releasedSlug, (state) => state === "released");
+	if (out !== "released") throw new Error(`the released comic isn't released: ${out}`);
+	return { admin, reader, slug, path, releasedSlug, mediaId: media.id, canary };
 }
 
 const noStore = (response) => {
@@ -173,16 +201,56 @@ export async function earlyAccessChecks(base, fixture, report) {
 				noStore(index),
 			`${index.status} GET /early: sign-in prompt, nothing listed, no-store`,
 		);
-		const missing = await get(`/early/${SERIES}/no-such-comic`);
-		report(
-			missing.status === 404 && noStore(missing),
-			`${missing.status} GET /early/${SERIES}/no-such-comic is a 404, no-store`,
-		);
-		const published = await get(`/early/${SERIES}/fog`);
-		report(
-			published.status === 404 && noStore(published),
-			`${published.status} GET /early/${SERIES}/fog (never in early access) is a 404`,
-		);
+		// One locked page for everything a reader can't open (emdash-releases'
+		// single `locked` answer), so a guessed slug confirms nothing.
+		// The page's own part (not the layout, which names the address), with
+		// the sign-in link's `next` and the panel's random ID taken out.
+		const lockedPage = (text, url) =>
+			text
+				.slice(text.indexOf('data-testid="early"'), text.indexOf("</main>"))
+				.replace(/mm-payments-locked-[a-z0-9]{6}/g, "")
+				.replaceAll(encodeURIComponent(url), "");
+		const same = lockedPage(page, path);
+		for (const url of [
+			`/early/${SERIES}/no-such-comic`,
+			`/early/${SERIES}/fog`,
+			`/early/night-shift/${slug}`,
+		]) {
+			const response = await get(url);
+			const text = await response.text();
+			report(
+				response.status === 200 &&
+					text.includes('data-testid="early-locked"') &&
+					noStore(response) &&
+					lockedPage(text, url) === same,
+				`${response.status} GET ${url} is the same locked page, no-store`,
+			);
+		}
+	}
+
+	// Released: the early link redirects to the comic's public page, under its
+	// own series, whatever the address says (review finding S-3: the series
+	// segment used to go into the redirect, so `/early/%2Fevil.example/<slug>`
+	// sent readers to //evil.example/<slug>).
+	{
+		const { releasedSlug } = fixture;
+		const target = `/${SERIES}/${releasedSlug}`;
+		for (const segment of [
+			SERIES,
+			"night-shift",
+			"%2Fevil.example",
+			"%5Cevil.example",
+			"%09%2Fevil.example",
+			"%2F%2Fevil.example",
+		]) {
+			const url = `/early/${segment}/${releasedSlug}`;
+			const response = await get(url);
+			const location = response.headers.get("location");
+			report(
+				response.status === 302 && location === target && noStore(response),
+				`${response.status} GET ${url} redirects to ${target} (${location ?? "no location"}), no-store`,
+			);
+		}
 	}
 
 	// Nothing public shows the scheduled comic (a few targeted probes; the leak

@@ -36,7 +36,7 @@ The feeds come from [`emdash-feeds`](https://github.com/matterandmotion/emdash-p
 | `/subscribe/confirm`, `/subscribe/manage` | Where the links in those emails lead |
 | `/sitemap.xml` | Canonical URLs (replaces EmDash's default sitemap) |
 | `/early` | What supporters can read now. Signed-out visitors get a sign-in link; readers without the tier see how many comics are waiting, not which |
-| `/early/<series>/<slug>` | A comic in early access, for readers who hold its tier. Others see when it comes out and a "for supporters" panel (`emdash-payments`' `Locked`: the tier, a support link, a sign-in link), never its title or pages. After release it redirects to `/<series>/<slug>` |
+| `/early/<series>/<slug>` | A comic in early access, for readers who hold its tier. Everyone else gets the same "for supporters" page whatever the address (`emdash-payments`' `Locked`: a support link, and a sign-in link when signed out), with nothing about the comic: not its title, series, tier or dates, nor whether it exists, so a guessed address confirms nothing. After release it redirects to `/<series>/<slug>` |
 | `/support` | Becoming a supporter: each tier with its button (Stripe Checkout, monthly or yearly), a tip jar, products, links to your Patreon and Ko-fi pages, and the supporter wall (see "Support and membership") |
 | `/feed/supporters.xml?token=…` | A supporter's private RSS feed of the comics they can read early (see "Support and membership") |
 | `/account/emails/confirm` | Where the link that adds another email address to an account leads |
@@ -54,7 +54,9 @@ Readers sign in at `/sign-in` with a link sent to their email address; the first
 
 A comic gets early access when it's **scheduled** and its series has **Early access (days)**: `emdash-releases` opens it to supporters that many days before its release, and it stays out of every public page, feed and search until then. Supporters read it at `/early/<series>/<slug>`. Who is a supporter is up to `emdash-payments`: a reader holds a tier through a Stripe subscription, a Patreon or Ko-fi membership, and the series' **Early access tier** (the demo's The Lighthouse asks for `supporter`, seven days early) names the tier it needs.
 
-**Your first tier.** Tiers live in `emdash-payments`, not in the content, so a fresh site has none, and nobody can read early until one exists. `pnpm migrate` creates every tier a series asks for (here `supporter`), with no price. Then give it a way in: connect Stripe or Patreon as the [payments README](https://github.com/matterandmotion/emdash-plugins/tree/main/packages/payments) explains, and add the tier's Stripe price or Patreon tier to it. `pnpm doctor` lists what's still missing.
+**Your first tier.** Tiers live in `emdash-payments`, not in the content, so a fresh site has none, and nobody can read early until one exists. On a site with no tiers, `pnpm migrate` creates every tier a series asks for (here `supporter`), with no price. Then give it a way in: connect Stripe or Patreon as the [payments README](https://github.com/matterandmotion/emdash-plugins/tree/main/packages/payments) explains, and add the tier's Stripe price or Patreon tier to it. `pnpm doctor` lists what's still missing.
+
+**More tiers.** A reader's best tier opens everything ranked at or below it, so where a new tier goes matters: once payments has tiers, add new ones yourself in **Payments → Tiers** and choose their rank. `pnpm migrate` doesn't create them then (it lists them under "To do by hand"), and `pnpm doctor` warns about any tier a series asks for that doesn't exist yet: until it does, nobody can read those comics early.
 
 **The reader guard.** Readers are EmDash users, and EmDash lets every user list the media library, images of unreleased comics included. `src/middleware.ts` calls `readerGuard()`, which keeps reader accounts out of the media API, MCP and the admin (pages still show published images). `pnpm doctor` fails if it's missing.
 
@@ -66,7 +68,7 @@ A comic gets early access when it's **scheduled** and its series has **Early acc
 
 Readers subscribe at `/subscribe` and confirm by email; every email links to a page where they can unsubscribe. `pnpm migrate` has already set notify's **Collections** to `comics`. To send the emails, pick one:
 
-- **The site's own email (SMTP)**, for a small list. Set up EmDash's email settings with your email provider's SMTP details (port 587 or 465), in the admin or with `EMAIL_SMTP_*` variables. Notify uses it when no Resend key is set. It sends about 10 to 20 emails a minute, and the emails have no one-click unsubscribe button in mail apps or automatic bounce handling.
+- **The site's own email (SMTP)**, for a small list. Set up EmDash's email settings with your email provider's SMTP details (port 587 or 465), in the admin or with `EMAIL_SMTP_*` variables. Notify uses it when no Resend key is set. It sends up to 10 emails a minute (fewer when the mail server is slow), and the emails have no one-click unsubscribe button in mail apps or automatic bounce handling.
 - **[Resend](https://resend.com)**, for a larger list. Verify your sending domain and create an API key, then under **Plugins → Notify** enter the key and a from address on that domain. It sends up to 600 emails a minute, with one-click unsubscribe and bounce handling.
 
 Either way, set `EMDASH_ENCRYPTION_KEY` first (a Worker secret on Cloudflare) if you save a password or API key in the admin: EmDash encrypts it with that key. Keep a copy with your backups.
@@ -79,11 +81,12 @@ Until one is set up, the form answers that email updates aren't set up yet.
 
 `emdash-payments` keeps the tiers, products and tips; set it up (Stripe, Patreon, Ko-fi) as its [README](https://github.com/matterandmotion/emdash-plugins/tree/main/packages/payments) explains. The template's pages use its components, styled from the design tokens in `src/styles/payments.css`:
 
-- **`/support`** lists the tiers with a **Support as …** button each (Stripe Checkout; a monthly or yearly choice when a tier has both prices; Stripe's billing portal for readers who already pay through Stripe; nothing to buy for a tier the reader holds another way). Visitors who aren't signed in pay as guests, or sign in when guest checkout is off. Once Stripe is set up it also has a tip jar (payments' tip settings) and a **Buy** button per product. Payments' default return addresses already match: back to `/account?support=thanks`, which thanks the reader, or to `/support` when they cancel. The footer links to the page.
-- **Patreon and Ko-fi.** Payments keeps no addresses of your pages there, so put them in `src/lib/support.ts` (`SUPPORT_ELSEWHERE`); `/support` links to each one that's set. With a Turnstile secret key in payments' settings (for guest checkout), put the matching site key in `TURNSTILE_SITE_KEY` there too, or visitors are asked to sign in instead of paying as guests.
+- **`/support`** lists the tiers with a **Support as …** button each (Stripe Checkout; a monthly or yearly choice when a tier has both prices; Stripe's billing portal for readers who already pay through Stripe; nothing to buy for a tier the reader holds another way). Visitors who aren't signed in pay as guests, or sign in when guest checkout is off. Once Stripe is set up it also has a tip jar (payments' tip settings) and a **Buy** button per product (payments' `BuyButton`). Payments' default return addresses already match: back to `/account?support=thanks`, which thanks the reader, or to `/support` when they cancel. The footer links to the page.
+- **Patreon and Ko-fi.** Enter the addresses of your Patreon and Ko-fi pages in payments' settings (**Plugins → Payments**: **Your Patreon page** and **Your Ko-fi page**, `https://` only); `/support` links to each one that's set.
+- **Guest checkout and Turnstile.** With a Turnstile secret key in payments' settings, guest checkouts need Cloudflare's Turnstile widget: put the matching site key (public) in `TURNSTILE_SITE_KEY` in `src/lib/support.ts`, and the buttons on `/support` show the widget to visitors who aren't signed in. Without a site key there, they ask those visitors to sign in instead of paying as guests.
 - **The supporter wall.** With payments' **Supporter wall** on, `/support` thanks the latest public Ko-fi supporters (names and messages, as text).
 - **`/account`** adds **Membership** (the reader's tiers, where they pay and when it renews or ends, **Manage billing** for Stripe, links for Patreon and Ko-fi), **Email addresses** (other addresses they pay with, such as their Patreon email: each is confirmed through a link to `/account/emails/confirm`, and only then counts) and **Private feed** (below).
-- **The locked panel.** Readers without access to a comic in early access see payments' `Locked` panel: the tier it needs, **Become a supporter** and, signed out, **Sign in**.
+- **The locked panel.** Readers without access to a comic in early access see payments' `Locked` panel: **Become a supporter** and, signed out, **Sign in**. It doesn't name the comic's tier, which would tell them something about a comic they can't see.
 
 **Private feed.** Supporters follow early access in their feed reader at `/feed/supporters.xml?token=…`: **Show my feed address** on `/account` makes their token, **Get a new address** replaces it (the old one stops working at once) and **Turn off** deletes it. The feed lists the comics in early access the supporter's tier opens now, linking to `/early/<series>/<slug>`, and nothing to anyone else: a missing, wrong, replaced or deleted token, or a membership that ended, gets the same `404`. It's never cached, and the token works only while its owner is a supporter. Readers without a tier see what it's for instead.
 
@@ -110,6 +113,18 @@ Set `EMDASH_SITE_URL` to the site's address (for example `https://mycomic.exampl
 
 The admin's **Settings → General → Site URL** works too, when `EMDASH_SITE_URL` isn't set.
 
+## Running on Node
+
+Run the Node build behind a reverse proxy that serves HTTPS (nginx, Caddy, a load balancer, or Cloudflare's proxy), and tell EmDash which header carries the visitor's address:
+
+```
+EMDASH_SITE_URL=https://mycomic.example EMDASH_TRUSTED_PROXY_HEADERS=x-forwarded-for node ./dist/server/entry.mjs
+```
+
+`EMDASH_TRUSTED_PROXY_HEADERS` lists the headers to read, separated by commas: usually `x-forwarded-for` or `x-real-ip`, or `cf-connecting-ip` behind Cloudflare's proxy. Without it a Node server can't tell visitors apart, so every limit that counts per visitor's network stops working: `emdash-readers`' limit on sign-in emails (only the limit per address is left, and a script can make the site send sign-in emails to address after address), `emdash-payments`' limit on guest checkouts per network, and EmDash's own limits on comments and sign-in. Set it only to a header your proxy overwrites: visitors can send any header they like, and trusting one the proxy passes through lets them pick their own address. (`trustedProxyHeaders` in `emdash({ … })` in `astro.config.mjs` does the same, fixed at build time.)
+
+On Cloudflare Workers, EmDash reads the address from Cloudflare's own headers, so there's nothing to set. `pnpm doctor --url https://mycomic.example` warns about a site that doesn't answer through Cloudflare when it can't find the setting. It can't see the server's environment, so if the server has it already, run `doctor` with the same variable set.
+
 ## Old links
 
 After `emdash-webcomic import`, old paths such as `/comic/2019/03/the-slug/` redirect through EmDash's redirects. WordPress also used query-string addresses (`/?p=123`, `/?comic=the-slug`), which EmDash's redirects can't match. The import adds those to `src/legacy-redirects.json`, and `src/middleware.ts` redirects them, after the reader guard. Commit the file and deploy after an import.
@@ -129,13 +144,13 @@ With the site running, `pnpm doctor` checks it's set up the way the kit expects 
 
 ## Tests
 
-- `pnpm smoke` (at the repo root) builds the site for Node and checks it on a fresh database, including early access for anonymous visitors, the reader guard with a reader's token, which pages the route cache keeps, the bookmark buttons' markup, the account page signed in (its lists, export, deletion and sign-out), and supporting: `/support` with and without a tier, the account page's membership sections, the email confirmation page, the private feed (tokens, rotation, revocation, `404`s) and supporter-only comments turned on and off.
+- `pnpm smoke` (at the repo root) builds the site for Node and checks it on a fresh database, including early access for anonymous visitors (one locked page for every address, and the redirect after release, which never follows the address's series), the reader guard with a reader's token, which pages the route cache keeps, the bookmark buttons' markup, the account page signed in (its lists, export, deletion and sign-out), and supporting: `/support` with and without a tier, the account page's membership sections, the email confirmation page, the private feed (tokens, rotation, revocation, `404`s), supporter-only comments turned on and off, a product's buy button with and without Turnstile, and the links to your Patreon and Ko-fi pages.
 - `pnpm leaks` (at the repo root, after `pnpm smoke`) runs the leak suite on that build: anonymous visitors, readers and supporters, with sessions and bearer tokens, must never see unpublished comics, posts or their images through any page, feed, sitemap, search, API, MCP or the route cache, while supporters read early access (also through their private feed); with supporter-only comments on, comments from visitors and readers without a tier are refused. See [`e2e/README.md`](../../e2e/README.md).
-- `node e2e/early-access.mjs --start` (at the repo root) runs the dev server and goes through a reader's sign-up by email, the reader guard, early access refused and then granted, and the redirect at release.
+- `node e2e/early-access.mjs --start` (at the repo root) runs the dev server and goes through a reader's sign-up by email, the reader guard, early access refused (one locked page for every address a reader can't open) and then granted, and the redirect at release, which goes to the comic's own series whatever the address says.
 
 ## Builds
 
-- **Node:** `pnpm build` (SQLite and local media).
+- **Node:** `pnpm build` (SQLite and local media), then run it as "Running on Node" explains.
 - **Cloudflare Workers:** `pnpm build:cloudflare` (D1, R2, Worker Loader). Fill in `database_id` in `wrangler.jsonc` first, and add your site's address to `vars` as `EMDASH_SITE_URL` (for example `https://mycomic.example`): EmDash only resizes images when it knows the address while building, and `astro.config.mjs` reads it from there. To build against another wrangler config, one per deployment for example, set `WRANGLER_CONFIG` to its path.
 
 Setup with **Include sample content** downloads the demo comic's images from this repository on GitHub, so the site needs internet access then. On Cloudflare they're stored in R2 like any upload.

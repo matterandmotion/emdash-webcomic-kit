@@ -3,20 +3,17 @@
  * page's membership sections and the private supporter feed.
  *
  * emdash-payments keeps the tiers, products, tips and keys in its own
- * settings (the admin's Payments pages). It keeps no addresses of your pages
- * elsewhere, so add them here: each link shows on /support once it's set.
+ * settings (the admin's Payments pages), and the addresses of your Patreon
+ * and Ko-fi pages too (*Your Patreon page* and *Your Ko-fi page* in its
+ * settings): /support links to each one that's set.
  */
-export const SUPPORT_ELSEWHERE = {
-	/** Your Patreon page, such as "https://www.patreon.com/yourcomic". */
-	patreon: "",
-	/** Your Ko-fi page, such as "https://ko-fi.com/yourcomic". */
-	kofi: "",
-};
 
 /**
  * Your Cloudflare Turnstile site key (public), when emdash-payments has a
- * Turnstile secret key: guest checkouts then need the widget. Without a site
- * key here, visitors who aren't signed in are asked to sign in instead.
+ * Turnstile secret key: guest checkouts then need the widget, which the
+ * payments buttons on /support show with this key. Without it, visitors who
+ * aren't signed in are asked to sign in instead (the buttons decide that
+ * themselves).
  */
 export const TURNSTILE_SITE_KEY = "";
 
@@ -28,10 +25,3 @@ export const EMAIL_CONFIRM_PATH = "/account/emails/confirm";
 
 /** emdash-payments' plugin ID (an `r_…` ID if you install it from the registry). */
 export const PAYMENTS_PLUGIN_ID = "mm-payments";
-
-/** Guest checkout as the payments components take it: on only when it can work here. */
-export function guestCheckout(
-	guest: { enabled: boolean; turnstile: boolean } | null | undefined,
-): boolean {
-	return Boolean(guest?.enabled && (!guest.turnstile || TURNSTILE_SITE_KEY));
-}

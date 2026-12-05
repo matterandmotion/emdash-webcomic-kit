@@ -3,6 +3,7 @@
 // server.
 //
 //   node e2e/early-access.mjs --start          # starts `astro dev` on port 5091, fresh database
+//   node e2e/early-access.mjs --start --port 5262   # on another port
 //   node e2e/early-access.mjs --base http://127.0.0.1:5091   # a dev server you started
 //
 // It signs a reader up through emdash-readers, reading the link from EmDash's
@@ -12,7 +13,11 @@
 // - a scheduled comic in early access is refused to anonymous visitors and to
 //   the reader, without showing its title, pages or transcript;
 // - with a supporter membership the reader can read it, and once it's
-//   published the early link redirects to the public page.
+//   published the early link redirects to the public page, under the comic's
+//   own series whatever the address says (`/early/%2Fevil.example/<slug>`
+//   included);
+// - everything a reader can't open (not open yet, no tier, another series,
+//   no such comic) is the same locked page, with nothing about the comic.
 //
 // emdash-payments has no route that grants a membership by hand, so the
 // fixture saves the tier through the plugin's own `tiers/save` route and
@@ -117,6 +122,30 @@ async function scheduledComic(slug, releaseAt, page) {
 	return id;
 }
 
+/**
+ * Waits until emdash-releases' hub route (administrators only) answers
+ * `state` for the comic: hooks run after the response, and every reader
+ * without access sees the same locked page whatever the state.
+ */
+async function windowState(slug, state) {
+	let last;
+	for (let i = 0; i < 40; i++) {
+		last = (await api("POST", "plugins/mm-releases/gated/entry", { collection: "comics", slug }))
+			?.state;
+		if (last === state) return last;
+		await sleep(250);
+	}
+	return last;
+}
+
+/** The locked page's own part, without the sign-in link's `next` and the panel's random ID. */
+function lockedPart(text, path) {
+	return text
+		.slice(text.indexOf('data-testid="early"'), text.indexOf("</main>"))
+		.replace(/mm-payments-locked-[a-z0-9]{6}/g, "")
+		.replaceAll(encodeURIComponent(path), "");
+}
+
 /** Waits for a page until `test(response)` holds (hooks run after the response). */
 async function eventually(path, test, opts = {}) {
 	let last;
@@ -170,8 +199,14 @@ try {
 	await scheduledComic(laterSlug, new Date(now + 10 * DAY), page);
 	const openPath = `/early/${SERIES}/${openSlug}`;
 	const laterPath = `/early/${SERIES}/${laterSlug}`;
-	const anonOpen = await eventually(openPath, (r) => r.text.includes('data-state="locked"'));
-	check("emdash-releases opened the early-access window", anonOpen.status === 200, anonOpen.status);
+	const opened = await windowState(openSlug, "open");
+	const waiting = await windowState(laterSlug, "not-yet");
+	check(
+		"emdash-releases opened one early-access window and holds the other",
+		opened === "open" && waiting === "not-yet",
+		{ opened, waiting },
+	);
+	const anonOpen = await request(base, "GET", openPath);
 
 	console.log("\n# Anonymous visitors");
 	{
@@ -188,22 +223,24 @@ try {
 			leaks(anonOpen.text),
 		);
 		check(`${openPath}: no comic pages at all`, !/class="mm-comic__page/.test(anonOpen.text));
-		const later = await request(base, "GET", laterPath);
-		check(
-			`${laterPath}: "not open yet", no-store, nothing leaks`,
-			later.status === 200 &&
-				later.text.includes('data-testid="early-not-yet"') &&
-				isNoStore(later) &&
-				leaks(later.text).length === 0,
-		);
-		const wrongSeries = await request(base, "GET", `/early/night-shift/${openSlug}`);
-		check(
-			"the wrong series is a 404, no-store",
-			wrongSeries.status === 404 &&
-				wrongSeries.text.includes('data-testid="early-not-found"') &&
-				isNoStore(wrongSeries),
-			wrongSeries.status,
-		);
+		// Not open yet, another series and no such comic: the same locked page.
+		const same = lockedPart(anonOpen.text, openPath);
+		for (const path of [
+			laterPath,
+			`/early/night-shift/${openSlug}`,
+			`/early/${SERIES}/no-such-comic-${stamp}`,
+		]) {
+			const r = await request(base, "GET", path);
+			check(
+				`${path}: the same locked page, 200, no-store, nothing leaks`,
+				r.status === 200 &&
+					r.text.includes('data-testid="early-locked"') &&
+					lockedPart(r.text, path) === same &&
+					isNoStore(r) &&
+					leaks(r.text).length === 0,
+				r.status,
+			);
+		}
 		const index = await request(base, "GET", "/early");
 		check(
 			"/early: sign-in prompt, no list, no-store",
@@ -390,8 +427,18 @@ try {
 		);
 		const later = await request(base, "GET", laterPath, { jar });
 		check(
-			`${laterPath}: still "not open yet" for the supporter`,
-			later.text.includes('data-testid="early-not-yet"') && leaks(later.text).length === 0,
+			`${laterPath}: locked for the supporter until early access starts, nothing leaks`,
+			later.status === 200 &&
+				later.text.includes('data-testid="early-locked"') &&
+				!later.text.includes('data-testid="early-comic"') &&
+				leaks(later.text).length === 0,
+		);
+		const elsewhere = await request(base, "GET", `/early/night-shift/${openSlug}`, { jar });
+		check(
+			"the comic under another series: locked for the supporter too",
+			elsewhere.status === 200 &&
+				elsewhere.text.includes('data-testid="early-locked"') &&
+				leaks(elsewhere.text).length === 0,
 		);
 		const anon = await request(base, "GET", openPath);
 		check(
@@ -414,6 +461,22 @@ try {
 			"the public page shows the comic",
 			publicPage.status === 200 && publicPage.text.includes(canary.title),
 		);
+		// Review finding S-3: the redirect used the address's series segment, so
+		// these sent readers to another site (//evil.example/<slug>).
+		for (const segment of [
+			"night-shift",
+			"%2Fevil.example",
+			"%5Cevil.example",
+			"%09%2Fevil.example",
+			"%2F%2Fevil.example",
+		]) {
+			const r = await request(base, "GET", `/early/${segment}/${openSlug}`);
+			check(
+				`/early/${segment}/<released>: redirects to /${SERIES}/<slug>, no-store`,
+				r.status === 302 && r.location === `/${SERIES}/${openSlug}` && isNoStore(r),
+				{ status: r.status, location: r.location },
+			);
+		}
 	}
 
 	console.log("\n# Signing out");
@@ -423,7 +486,8 @@ try {
 		const after = await request(base, "GET", laterPath, { jar });
 		check(
 			"signed out, the reader sees the anonymous state again",
-			after.text.includes('data-testid="early-not-yet"'),
+			after.text.includes('data-testid="early-locked"') &&
+				after.text.includes('data-signed-in="false"'),
 		);
 	}
 } catch (error) {

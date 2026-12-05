@@ -15,61 +15,23 @@
  * A cached page catches up with a changed setting when it's next rendered
  * (within five minutes; src/lib/cache.ts), the plugin within 30 seconds.
  */
-import { getTiers } from "@matterandmotion/emdash-payments/astro";
-import { getPluginSetting } from "emdash";
+import { type CommentRule, getCommentRule } from "@matterandmotion/emdash-payments/astro";
 import { PAYMENTS_PLUGIN_ID } from "./support";
 
-/** Parsed as emdash-payments parses them (collection and tier slugs). */
-const COLLECTION_SLUG = /^[a-z][a-z0-9_]{0,63}$/;
-const TIER_SLUG = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+export type { CommentRule };
 
-export interface CommentRule {
-	/** Whether only supporters (and staff) may comment on this collection. */
-	supportersOnly: boolean;
-	/** The tier they need, or a higher one; null: any tier. */
-	tier: { slug: string; name: string; rank: number } | null;
-	/**
-	 * The rank a reader's best tier needs. 0 with no tier set (any tier);
-	 * Infinity when the setting names a tier that doesn't exist, which lets
-	 * nobody but staff through, as the plugin does.
-	 */
-	minRank: number;
-}
-
-const OFF: CommentRule = { supportersOnly: false, tier: null, minRank: 0 };
-
-/** The collections in payments' `supporterCommentCollections` setting. */
-export function commentCollections(value: unknown): string[] {
-	if (typeof value !== "string") return [];
-	return value
-		.split(/[\s,]+/)
-		.map((item) => item.trim().toLowerCase())
-		.filter((item) => COLLECTION_SLUG.test(item));
-}
-
-/** Whether comments on `collection` are for supporters, and which tier they need. */
-export async function commentRule(
+/**
+ * Whether comments on `collection` are for supporters, and which tier they
+ * need: payments' `getCommentRule()`, the rule its hook enforces. `minRank` is
+ * the rank a reader's best tier needs (a reader without a tier counts as 0):
+ * 0 when anyone may comment, 1 for any tier, the tier's rank, and Infinity
+ * when the setting names a tier that doesn't exist (only staff then). When
+ * payments can't be reached the page shows the plain form; the hook, if it
+ * runs, still decides.
+ */
+export function commentRule(
 	astro: { locals: unknown; response?: { headers: Headers } },
 	collection: string,
 ): Promise<CommentRule> {
-	try {
-		const listed = await getPluginSetting<string>(
-			PAYMENTS_PLUGIN_ID,
-			"supporterCommentCollections",
-		);
-		if (!commentCollections(listed).includes(collection)) return OFF;
-		const setting = await getPluginSetting<string>(PAYMENTS_PLUGIN_ID, "supporterCommentTier");
-		const slug = typeof setting === "string" ? setting.trim().toLowerCase() : "";
-		if (!TIER_SLUG.test(slug)) return { supportersOnly: true, tier: null, minRank: 0 };
-		const tier = (await getTiers(astro, { pluginId: PAYMENTS_PLUGIN_ID })).find(
-			(item) => item.slug === slug,
-		);
-		return tier
-			? { supportersOnly: true, tier, minRank: tier.rank }
-			: { supportersOnly: true, tier: null, minRank: Number.POSITIVE_INFINITY };
-	} catch {
-		// Payments isn't installed, or the settings can't be read: the page
-		// shows the plain form and the plugin's hook, if any, still decides.
-		return OFF;
-	}
+	return getCommentRule(astro, collection, { pluginId: PAYMENTS_PLUGIN_ID });
 }

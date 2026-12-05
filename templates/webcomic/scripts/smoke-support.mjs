@@ -282,4 +282,88 @@ export async function supportChecks(base, databasePath, fixture, report) {
 			`turning the rule off (${savedOff}) brings the plain form back`,
 		);
 	}
+
+	// A product, the creator's Patreon and Ko-fi pages, and guest checkout
+	// with Turnstile. Written into the database as payments stores them (a
+	// made-up Stripe key, so `stripe` is on; nothing calls Stripe), then put
+	// back. With a Turnstile secret in payments and no site key in
+	// src/lib/support.ts (the template's default), payments' BuyButton sends
+	// visitors to sign in instead of starting a guest checkout that can't pass
+	// (review finding S-4: the template's own button posted without a token).
+	{
+		const settings = {
+			stripeSecretKey: "rk_test_smokeNotARealKey",
+			patreonPageUrl: "https://www.patreon.com/smoke-comic",
+			kofiPageUrl: "https://ko-fi.com/smokecomic",
+		};
+		const db = new DatabaseSync(databasePath);
+		db.exec("PRAGMA busy_timeout = 5000");
+		const setting = (key, value) => {
+			const name = `plugin:mm-payments:settings:${key}`;
+			if (value === null) db.prepare("DELETE FROM options WHERE name = ?").run(name);
+			else
+				db.prepare("INSERT OR REPLACE INTO options (name, value) VALUES (?, ?)").run(
+					name,
+					JSON.stringify(value),
+				);
+			// As EmDash's settings route does: drop the plugin's cached copy.
+			db.prepare(
+				"DELETE FROM _plugin_storage WHERE plugin_id = 'mm-payments' AND collection = '__kv' AND id = ?",
+			).run(`settings:${key}`);
+		};
+		for (const [key, value] of Object.entries(settings)) setting(key, value);
+		setting("turnstileSecretKey", "smoke-turnstile-secret-not-real");
+		db.prepare(
+			"INSERT OR REPLACE INTO _plugin_storage (plugin_id, collection, id, data) VALUES ('mm-payments', 'products', 'artbook', ?)",
+		).run(
+			JSON.stringify({
+				slug: "artbook",
+				name: "Artbook",
+				description: "Every page so far, in print.",
+				refs: ["stripe:price_smokeArtbook"],
+				updatedAt: new Date().toISOString(),
+			}),
+		);
+		const buy = (page) =>
+			/data-mm-payments="buy-button"[^>]*data-product="artbook"[^>]*data-guest="([01])"/.exec(
+				page,
+			)?.[1] ?? null;
+		const turnstileOn = await (await get("/support")).text();
+		setting("turnstileSecretKey", null);
+		const turnstileOff = await (await get("/support")).text();
+		const signedIn = await (await get("/support", asReader)).text();
+		report(
+			buy(turnstileOn) === "0" &&
+				!turnstileOn.includes("cf-turnstile") &&
+				turnstileOn.includes('data-testid="support-products"') &&
+				buy(turnstileOff) === "1" &&
+				/data-mm-payments="buy-button"[^>]*data-signed-in="1"/.test(signedIn),
+			"GET /support: a product's BuyButton sends visitors to sign in while payments needs Turnstile and the template has no site key, offers guest checkout without Turnstile, and buys as the signed-in reader",
+		);
+		const links = (page) => {
+			const start = page.indexOf('data-testid="support-elsewhere"');
+			return start < 0 ? "" : page.slice(start, page.indexOf("</section>", start));
+		};
+		report(
+			/href="https:\/\/www\.patreon\.com\/smoke-comic"[^>]*data-mm-payments-link="patreon"/.test(
+				links(turnstileOff),
+			) &&
+				/href="https:\/\/ko-fi\.com\/smokecomic"[^>]*data-mm-payments-link="kofi"/.test(
+					links(turnstileOff),
+				),
+			"GET /support links to the Patreon and Ko-fi pages from payments' settings",
+		);
+		for (const key of Object.keys(settings)) setting(key, null);
+		db.prepare(
+			"DELETE FROM _plugin_storage WHERE plugin_id = 'mm-payments' AND collection = 'products'",
+		).run();
+		db.close();
+		const plain = await (await get("/support")).text();
+		report(
+			!plain.includes('data-testid="support-elsewhere"') &&
+				!plain.includes("data-mm-payments-link") &&
+				!plain.includes('data-testid="support-products"'),
+			"GET /support without page addresses or Stripe: no links elsewhere and no products",
+		);
+	}
 }

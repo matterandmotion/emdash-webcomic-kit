@@ -48,7 +48,9 @@ export const GET: APIRoute = async (context) => {
 			{
 				url: earlyPath(entry.series, entry.slug),
 				title: entry.title ?? entry.slug,
-				published: entry.earlyAccessAt ?? entry.releaseAt ?? now,
+				// When supporters could first open it (early access started, or the
+				// comic was scheduled if later; a supporter-only comic: when it was marked).
+				published: entry.openAt ?? entry.earlyAccessAt ?? now,
 				summary:
 					entry.kind === "members"
 						? `${seriesTitle}: for supporters only.`

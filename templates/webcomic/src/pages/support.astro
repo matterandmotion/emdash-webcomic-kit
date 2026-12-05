@@ -8,6 +8,12 @@
 //
 // Payments' default paths match this site: checkout comes back to
 // /account?support=thanks, and a cancelled checkout to /support.
+//
+// Guest checkout follows payments' settings. When payments needs a Turnstile
+// token for guests, the buttons show Cloudflare's widget with the site key
+// from src/lib/support.ts; without one they send visitors to sign in instead.
+// The links to the creator's Patreon and Ko-fi pages are payments' settings
+// too (`patreonPageUrl`, `kofiPageUrl`).
 import {
 	getAccess,
 	getCheckoutOptions,
@@ -15,13 +21,15 @@ import {
 	getSupporterWall,
 	getTiers,
 } from "@matterandmotion/emdash-payments/astro";
+import { pageLinks } from "@matterandmotion/emdash-payments/astro/ui";
+import BuyButton from "@matterandmotion/emdash-payments/components/BuyButton.astro";
 import SupportButton from "@matterandmotion/emdash-payments/components/SupportButton.astro";
+import SupportLinks from "@matterandmotion/emdash-payments/components/SupportLinks.astro";
 import TipJar from "@matterandmotion/emdash-payments/components/TipJar.astro";
-import ProductButton from "../components/ProductButton.astro";
 import Base from "../layouts/Base.astro";
 import { noStore } from "../lib/cache";
 import { SIGN_IN_PATH, signInPath } from "../lib/early";
-import { guestCheckout, SUPPORT_ELSEWHERE, TURNSTILE_SITE_KEY } from "../lib/support";
+import { TURNSTILE_SITE_KEY } from "../lib/support";
 
 noStore(Astro);
 const [tiers, access, options, wall] = await Promise.all([
@@ -33,21 +41,10 @@ const [tiers, access, options, wall] = await Promise.all([
 // Readers who pay through Stripe manage their tier in the billing portal;
 // readers who hold it some other way (Patreon, Ko-fi, by hand) get no button.
 const me = access.signedIn && access.tiers.length > 0 ? await getMyAccess(Astro) : null;
-const guest = guestCheckout(options?.guest);
+const guest = options?.guest;
 const stripe = Boolean(options?.stripe);
 const products = stripe ? (options?.products ?? []) : [];
-const elsewhere = [
-	SUPPORT_ELSEWHERE.patreon && {
-		href: SUPPORT_ELSEWHERE.patreon,
-		label: "Join on Patreon",
-		testid: "support-patreon",
-	},
-	SUPPORT_ELSEWHERE.kofi && {
-		href: SUPPORT_ELSEWHERE.kofi,
-		label: "Support on Ko-fi",
-		testid: "support-kofi",
-	},
-].filter((link): link is { href: string; label: string; testid: string } => Boolean(link));
+const elsewhere = pageLinks(options?.links).length > 0;
 const turnstileSiteKey = TURNSTILE_SITE_KEY || undefined;
 ---
 
@@ -112,19 +109,13 @@ const turnstileSiteKey = TURNSTILE_SITE_KEY || undefined;
 				)
 			}
 			{
-				elsewhere.length > 0 && (
+				elsewhere && (
 					<div class="support__elsewhere" data-testid="support-elsewhere">
 						<p class="support__muted">
 							Or support the comic elsewhere. If you pay there with another email address, add it
 							on <a href="/account">your account page</a> so it counts here.
 						</p>
-						<p class="support__links">
-							{elsewhere.map((link) => (
-								<a class="btn btn--ghost" href={link.href} rel="noopener" data-testid={link.testid}>
-									{link.label}
-								</a>
-							))}
-						</p>
+						<SupportLinks links={options?.links} />
 					</div>
 				)
 			}
@@ -135,7 +126,7 @@ const turnstileSiteKey = TURNSTILE_SITE_KEY || undefined;
 				<section class="support__section" aria-labelledby="tips-title" data-testid="support-tips">
 					<h2 id="tips-title">Leave a tip</h2>
 					<TipJar
-						options={options && { ...options, guest: { enabled: guest, turnstile: options.guest.turnstile } }}
+						options={options}
 						signedIn={access.signedIn}
 						turnstileSiteKey={turnstileSiteKey}
 						signInPath={SIGN_IN_PATH}
@@ -153,7 +144,13 @@ const turnstileSiteKey = TURNSTILE_SITE_KEY || undefined;
 							<li class="support__tier">
 								<h3>{product.name}</h3>
 								{product.description && <p class="support__muted">{product.description}</p>}
-								<ProductButton product={product} signedIn={access.signedIn} guest={guest} />
+								<BuyButton
+									product={product}
+									signedIn={access.signedIn}
+									guest={guest}
+									turnstileSiteKey={turnstileSiteKey}
+									signInPath={SIGN_IN_PATH}
+								/>
 							</li>
 						))}
 					</ul>
@@ -241,12 +238,6 @@ const turnstileSiteKey = TURNSTILE_SITE_KEY || undefined;
 
 	.support__elsewhere {
 		display: grid;
-		gap: var(--spacing-3);
-	}
-
-	.support__links {
-		display: flex;
-		flex-wrap: wrap;
 		gap: var(--spacing-3);
 	}
 

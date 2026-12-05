@@ -54,7 +54,7 @@ node e2e/leak-suite.mjs --remote --base https://<site> --fixture leak-fixture.js
 
 ## Reader accounts and early access
 
-`early-access.mjs` drives the template's dev server (`astro dev`, for its console email): a reader's sign-up by email, the reader guard, early access refused and then granted, and the redirect at release. Not in CI.
+`early-access.mjs` drives the template's dev server (`astro dev`, for its console email): a reader's sign-up by email, the reader guard, early access refused (one locked page for every address a reader can't open) and then granted, and the redirect at release, which goes to the comic's own series even for crafted addresses such as `/early/%2Fevil.example/<slug>`. Not in CI.
 
 ```
 node e2e/early-access.mjs --start                      # own dev server on port 5091, fresh database

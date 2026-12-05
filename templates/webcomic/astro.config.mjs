@@ -77,10 +77,13 @@ const { adapter, cache, database, storage, siteUrl } = await platform();
 // which creates an EmDash Subscriber account. The integration adds /sign-in,
 // /sign-in/check-email, /account and /sign-out, rendered in the site's
 // layout; src/middleware.ts adds the reader guard. `purgeTargets` are the
-// plugins that keep data per reader, for account export and deletion.
+// plugins that keep data per reader, for account export and deletion. They
+// run in order and deletion stops at the first that fails, so emdash-payments
+// goes last: it cancels the reader's Stripe subscriptions, which can't be
+// undone if a later target failed and the account stayed.
 const reader = readers({
 	layout: "./src/layouts/Reader.astro",
-	purgeTargets: ["mm-bookmarks", "mm-payments", "mm-notify"],
+	purgeTargets: ["mm-bookmarks", "mm-notify", "mm-payments"],
 });
 
 // Supporter early-access emails (emdash-notify): when a comic opens to

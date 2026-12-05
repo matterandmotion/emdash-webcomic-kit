@@ -1518,7 +1518,7 @@ packages:
     engines: {node: '>=22.16'}
 
   '@matterandmotion/emdash-notify@file:templates/webcomic/vendor/matterandmotion-emdash-notify.tgz':
-    resolution: {integrity: sha512-Z78bsSJ8Iz5PnxoEsrqKIuV3HW4fhhYdxGzDmguT2LqU7lxbeseKuHByGcuUhqzoabZ1svFxqcv4kf4ythQ5og==, tarball: file:templates/webcomic/vendor/matterandmotion-emdash-notify.tgz}
+    resolution: {integrity: sha512-18txKGH6t9aYo9IvDmeuaVTfN4oEZ58YacCEOUJG4WtCH4cv9Sv9BsmrUFfCMQ5TfiAXt4NHyOiiRCMtRJd2+g==, tarball: file:templates/webcomic/vendor/matterandmotion-emdash-notify.tgz}
     version: 0.2.0
     engines: {node: '>=22.16'}
     peerDependencies:
@@ -1529,7 +1529,7 @@ packages:
         optional: true
 
   '@matterandmotion/emdash-payments@file:templates/webcomic/vendor/matterandmotion-emdash-payments.tgz':
-    resolution: {integrity: sha512-zn6or7EQcdclT5GZarnbTiWuO4JNTyA0Q/hJbhjHZupzAkHAmhnVkKpi1xlzi34mi2TbpZRNl///wHZ0CZN/eQ==, tarball: file:templates/webcomic/vendor/matterandmotion-emdash-payments.tgz}
+    resolution: {integrity: sha512-JFRxGZb1OAShsgZr/T4UHnh5I2eFD2QzqrzUTX8ZCfMW6+k3tniF66fTjH/zJ1WKO+okg0MMHBX4cKahIlxmoA==, tarball: file:templates/webcomic/vendor/matterandmotion-emdash-payments.tgz}
     version: 0.0.0
     engines: {node: '>=22.16'}
     peerDependencies:
@@ -1553,7 +1553,7 @@ packages:
       emdash: ^1.7.0
 
   '@matterandmotion/emdash-releases@file:templates/webcomic/vendor/matterandmotion-emdash-releases.tgz':
-    resolution: {integrity: sha512-K9G+BihntqaUOw4/hy/NbPRRB3gZq77fgGn63R+GM9ZYTpkqml2eZ2r4dmDqiDgm2y1LEcQbAkYwdmmAPCEicQ==, tarball: file:templates/webcomic/vendor/matterandmotion-emdash-releases.tgz}
+    resolution: {integrity: sha512-j6dAKY2IdM0X38NUg7JI5qa0GZHZ4PwHcwNu4iIhdcS9s5RhWESRE23ejj4N01y5G8ITriFgNeGCr7spiFhPew==, tarball: file:templates/webcomic/vendor/matterandmotion-emdash-releases.tgz}
     version: 0.0.0
     engines: {node: '>=22.16'}
     peerDependencies:
