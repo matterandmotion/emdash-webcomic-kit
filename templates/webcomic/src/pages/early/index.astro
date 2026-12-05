@@ -16,13 +16,15 @@ import { utcTime } from "../../lib/time";
 noStore(Astro);
 
 const signedIn = Boolean(Astro.locals.user);
+// listEarlyAccess() runs the access check on each comic and gives a title
+// and slug only for the ones it allows (`open`); the rest are `locked`.
 const items = signedIn
-	? (await listEarlyAccess(Astro, { collection: "comics", limit: 50 })).filter((item) => item.series && item.slug)
+	? (
+			await listEarlyAccess(Astro, { collection: "comics", limit: 50, canRead: tierCheck(Astro) })
+		).filter((item) => item.series)
 	: [];
-const canRead = tierCheck(Astro);
-const readable = await Promise.all(items.map((item) => canRead(item.tier)));
-const open = items.filter((_, index) => readable[index]);
-const locked = items.length - open.length;
+const open = items.filter((item) => item.state === "open").filter((item) => item.slug);
+const locked = items.filter((item) => item.state === "locked").length;
 const { series } = signedIn ? await getSeriesList() : { series: [] };
 const seriesTitles = new Map(series.map((item) => [item.slug, item.title]));
 ---

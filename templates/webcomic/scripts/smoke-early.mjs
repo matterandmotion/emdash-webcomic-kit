@@ -154,8 +154,10 @@ export async function earlyAccessChecks(base, fixture, report) {
 			response.status === 200 &&
 				page.includes('data-testid="early-locked"') &&
 				page.includes('data-signed-in="false"') &&
+				page.includes('data-mm-payments="locked"') &&
+				/href="\/support"[^>]*data-mm-payments="locked-support"/.test(page) &&
 				page.includes(`/sign-in?next=${encodeURIComponent(path)}`),
-			`${response.status} GET ${path} asks anonymous visitors to sign in`,
+			`${response.status} GET ${path} shows the locked panel: become a supporter, or sign in`,
 		);
 		report(noStore(response), `${response.status} GET ${path} is private, no-store`);
 		report(

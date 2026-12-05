@@ -10,10 +10,13 @@
 // cache time (src/lib/cache.ts).
 //
 // Readers without access see the series and when the comic opens, never its
-// title, pages, transcript or notes.
+// title, pages, transcript or notes: emdash-releases only hands those over in
+// the `open` state, and the locked panel (emdash-payments' Locked) takes
+// nothing of the comic.
 import ComicReader from "@matterandmotion/emdash-comics/astro/ComicReader.astro";
 import Transcript from "@matterandmotion/emdash-comics/astro/Transcript.astro";
-import { tierCheck } from "@matterandmotion/emdash-payments/astro";
+import { getTiers, tierCheck } from "@matterandmotion/emdash-payments/astro";
+import Locked from "@matterandmotion/emdash-payments/components/Locked.astro";
 import { type GatedSummary, getEarlyEntry } from "@matterandmotion/emdash-releases/astro";
 import { decodeSlug } from "emdash";
 import { PortableText } from "emdash/ui";
@@ -21,7 +24,7 @@ import LocalTimes from "../../../components/LocalTimes.astro";
 import Base from "../../../layouts/Base.astro";
 import { noStore } from "../../../lib/cache";
 import { type ComicPage, comicPath, getSeries, seriesPath } from "../../../lib/comics";
-import { earlyPath, signInPath, SUPPORT_PATH } from "../../../lib/early";
+import { earlyPath, SIGN_IN_PATH, signInPath, SUPPORT_PATH } from "../../../lib/early";
 import { utcTime } from "../../../lib/time";
 
 noStore(Astro);
@@ -70,7 +73,12 @@ interface EarlyComic {
 }
 const comic = result.state === "open" && state === "open" ? (result.data as EarlyComic) : null;
 const pages = comic?.pages ?? [];
-const title = comic?.title ?? summary?.title ?? "";
+const title = comic?.title ?? (result.state === "open" ? result.title : null) ?? "";
+// The locked panel names the tier the comic (or its series) needs.
+const tierName =
+	state === "locked" && summary?.tier
+		? ((await getTiers(Astro)).find((tier) => tier.slug === summary.tier)?.name ?? null)
+		: null;
 const direction = (series?.reading_direction ?? "ltr") as "ltr" | "rtl" | "vertical";
 ---
 
@@ -119,41 +127,32 @@ const direction = (series?.reading_direction ?? "ltr") as "ltr" | "rtl" | "verti
 			state === "locked" && summary && (
 				<section class="early__gate" data-testid="early-locked" data-signed-in={String(signedIn)}>
 					<p class="eyebrow">{seriesTitle}</p>
-					<h1>
-						{members ? "For supporters" : "In early access"}
-					</h1>
-					<p>
-						{members ? (
-							"This comic is for supporters only."
-						) : (
-							<>
-								Supporters can read this comic now. Everyone else can read it on{" "}
-								<time datetime={releaseAt ?? ""} data-local-time>
-									{utcTime(releaseAt)}
-								</time>
-								.
-							</>
-						)}
-					</p>
-					{signedIn ? (
-						<>
-							<p>Your account doesn't include early access yet.</p>
-							<p class="early__actions">
-								<a class="btn" href={SUPPORT_PATH} data-testid="early-support">
-									Become a supporter
-								</a>
-							</p>
-						</>
-					) : (
-						<p class="early__actions">
-							<a class="btn" href={signInPath(here)} data-testid="early-sign-in">
-								Sign in
-							</a>
-							<a class="btn btn--ghost" href={SUPPORT_PATH}>
-								Become a supporter
-							</a>
+					<h1>{members ? "For supporters" : "In early access"}</h1>
+					<Locked
+						tier={tierName}
+						signedIn={signedIn}
+						returnPath={here}
+						supportPath={SUPPORT_PATH}
+						signInPath={SIGN_IN_PATH}
+						headingLevel={2}
+						labels={{ title: members ? "Become a supporter to read it" : "Read it now as a supporter" }}
+						class="early__locked"
+					>
+						<p>
+							{members ? (
+								"This comic is for supporters only."
+							) : (
+								<>
+									Supporters can read this comic now. Everyone else can read it on{" "}
+									<time datetime={releaseAt ?? ""} data-local-time>
+										{utcTime(releaseAt)}
+									</time>
+									.
+								</>
+							)}
 						</p>
-					)}
+						{signedIn && <p>Your account doesn't include early access yet.</p>}
+					</Locked>
 				</section>
 			)
 		}
@@ -255,6 +254,10 @@ const direction = (series?.reading_direction ?? "ltr") as "ltr" | "rtl" | "verti
 
 	.early__gate h1 {
 		font-size: var(--font-size-3xl);
+	}
+
+	.early__gate :global(.mm-payments-locked-title) {
+		font-size: var(--font-size-xl);
 	}
 
 	.early__actions {

@@ -301,7 +301,7 @@ try {
 			`${openPath}: the support prompt, no-store`,
 			locked.text.includes('data-testid="early-locked"') &&
 				locked.text.includes('data-signed-in="true"') &&
-				locked.text.includes('data-testid="early-support"') &&
+				locked.text.includes('data-mm-payments="locked-support"') &&
 				locked.text.includes('href="/support"') &&
 				isNoStore(locked),
 		);
