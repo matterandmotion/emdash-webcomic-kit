@@ -5,8 +5,9 @@ Setup checks, migrations and importers for webcomic sites on [EmDash CMS](https:
 - `emdash-webcomic doctor` checks that a site is set up the way the kit's packages expect.
 - `emdash-webcomic migrate` adds what they need: fields, taxonomies, plugin settings and a database index. It never deletes, renames or retypes anything.
 - `emdash-webcomic import wordpress` brings comics over from a WordPress site running Comic Easel, ComicPost, Toocheke or Manga+Press.
+- `emdash-webcomic import tapas` brings a series over from Tapas, which closes on 31 March 2027.
 
-> **Status: pre-release (0.x).** A Tapas importer comes next.
+> **Status: pre-release (0.x).** Commands and options may change between minor versions.
 
 ## Install
 
@@ -45,10 +46,12 @@ Reads the site and reports each check as passed (✓), to look at (!), failed (�
 | Taxonomies | Characters, locations, comic tags and content warnings exist and apply to comics |
 | Plugin settings | The settings `migrate` would set (below) |
 | Reader sign-in | When `emdash-readers` is installed: its sign-in provider is registered (`authProviders`), and the site can send email, which sign-in links need |
+| Account deletion | When readers' `purgeTargets` (in `astro.config`) lists `mm-payments`: it comes last. Deleting an account runs the targets in order and stops at the first that fails, and payments cancels the reader's Stripe subscriptions, which can't be undone, so a target after it that failed would leave the account with its membership gone. Warns otherwise |
+| Sign-in limits | When the project installs `emdash-readers` and the site isn't local: either the site answers through Cloudflare (EmDash reads visitors' addresses from Cloudflare's headers), or `astro.config` sets `trustedProxyHeaders`, or doctor's own environment has `EMDASH_TRUSTED_PROXY_HEADERS`. Otherwise it warns: a Node server that isn't told which proxy header to trust can't tell readers' networks apart, so only the per-address limit and the site-wide cap stop a script from using up sign-in emails. doctor can't see the server's environment: run it with the same variable set |
 | Early access | When `emdash-releases` or `emdash-payments` is installed: both are, with `emdash-readers`, since readers sign in and payments decides who reads early; every tier a series' early access asks for (`early_access_tier`, or releases' `defaultTier`) exists in payments; and the setup problems payments lists for an administrator, such as a missing key or a tier nobody can get yet. It never reads a key |
 | Supporter emails | When the site has `emdash-notify`'s supporter-email task (`supporterEmails()`, plugin `mm-supporter-emails`): `emdash-releases`, `emdash-payments` and `emdash-notify` are installed too, and the site has an address (`EMDASH_SITE_URL`, or the Site URL in Settings → General) for the links in the emails. Without one they go to the address the site was set up at, if EmDash recorded one, or aren't sent |
 | Series addresses | No series has the same slug as one of the site's own top-level pages, or a page a plugin adds (series live at `/<series>`) |
-| Navigation index | The composite index behind first/previous/next/latest links |
+| Navigation index | The composite index behind first/previous/next/latest links. While it exists, deleting the comics' `series` or `number` field fails (SQLite won't drop an indexed column); the check says how to drop the index first |
 
 It exits with 1 when a check fails.
 

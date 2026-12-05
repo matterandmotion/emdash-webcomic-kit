@@ -4,7 +4,7 @@ Everything you need to run a webcomic on [EmDash CMS](https://github.com/emdash-
 
 It's free and open source (MIT). There are no paid tiers.
 
-> **Status: phase 0 (foundations).** Nothing is published yet. The design is in [docs/architecture.md](docs/architecture.md), and feedback is welcome in issues.
+> **Status: pre-release (0.x).** Phase 1 (reading comics) is on `main`, with `emdash-comics` and the CLI on npm. Phase 2 (reader accounts, early access and supporters) is built on the `phase2` branch and joins `main` once its shared packages are on npm. The design is in [docs/architecture.md](docs/architecture.md), and the [template README](templates/webcomic/README.md) is the setup guide; feedback is welcome in issues.
 
 ## What's in the kit
 
@@ -23,9 +23,9 @@ It's free and open source (MIT). There are no paid tiers.
 | `@matterandmotion/emdash-series` | Series and chapters for any collection: numbering, navigation, structured data |
 | `@matterandmotion/emdash-releases` | Release schedules, buffer alerts, hiatus mode, early-access windows |
 | `@matterandmotion/emdash-payments` | Stripe, Patreon and Ko-fi; supporter tiers, tips, access checks |
-| `@matterandmotion/emdash-readers` | Reader accounts with magic-link sign-in |
+| `@matterandmotion/emdash-readers` | Reader accounts with magic-link sign-in, account pages, data export and deletion |
 | `@matterandmotion/emdash-bookmarks` | Bookmarks, continue reading, follows |
-| `@matterandmotion/emdash-notify` | "Email me when there's a new page," per series |
+| `@matterandmotion/emdash-notify` | "Email me when there's a new page," per series, and early-access emails to supporters |
 | `@matterandmotion/emdash-engagement` | Likes, views, top lists, reading analytics |
 | `@matterandmotion/emdash-feeds` | RSS, Atom and JSON Feed with images, per series, and private supporter feeds |
 

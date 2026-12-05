@@ -2,6 +2,32 @@
 
 Starter site for a webcomic on EmDash CMS: the content model, a demo comic, and the comic reader, archive and admin tools from [`@matterandmotion/emdash-comics`](../../packages/comics/README.md), with reader accounts, bookmarks and "continue reading", and supporters: a support page (tiers, tips and products), early access, an email when a comic opens to them, a private feed of it, and, if you want, comments for supporters only. In the admin, the comic collections and the **Bulk upload** page share a **Comics** folder in the sidebar.
 
+## Setting up a site
+
+In order; each step links to the section with the details.
+
+1. **Run it locally** with the demo comic ([Run it](#run-it)), or go straight to a build for [Cloudflare or Node](#builds).
+2. **Encryption key.** Set `EMDASH_ENCRYPTION_KEY` before you save any key or password in the admin (Stripe, Patreon, Ko-fi, Resend, SMTP, Turnstile): EmDash encrypts them with it. Generate one with `npx emdash secrets generate`; on Cloudflare it's a Worker secret (`wrangler secret put EMDASH_ENCRYPTION_KEY`). Keep a copy with your backups: losing it loses every saved secret.
+3. **The site's address**, `EMDASH_SITE_URL` ([Your site's address](#your-sites-address)): image resizing on Cloudflare and the links in every email need it.
+4. **Email** ([Email updates](#email-updates)): EmDash's SMTP settings or Resend. Sign-in links, supporter emails and email updates all need it. On Cloudflare, redeploy after saving the email settings.
+5. **`pnpm migrate`, then `pnpm doctor`** ([Setup checks](#setup-checks)): fields, taxonomies, plugin settings, the reserved series slugs, the supporter tiers early access asks for, and the navigation index; then a check of everything the kit expects.
+6. **Reader accounts** ([Reader accounts and early access](#reader-accounts-and-early-access)): who may sign up, Turnstile and the hourly cap on sign-in emails, in **Plugins → Readers**.
+7. **Payments** ([Support and membership](#support-and-membership)): connect Stripe, Patreon or Ko-fi as the [payments README](https://github.com/matterandmotion/emdash-plugins/tree/main/packages/payments) explains, give each tier a Stripe price or Patreon tier in **Payments → Tiers**, and add your Patreon and Ko-fi page addresses if you have them.
+8. **Early access** per series: **Early access (days)** and **Early access tier** on the series ([Reader accounts and early access](#reader-accounts-and-early-access)).
+9. **Supporter emails** go out on their own once email and the site's address are set ([Supporter emails](#supporter-emails)).
+10. **Optional:** guest checkout with Turnstile, supporter-only comments, Resend's bounce webhook ([Support and membership](#support-and-membership), [Email updates](#email-updates)).
+11. **Deploy** ([Builds](#builds)); on your own server, read [Running on Node](#running-on-node) first: without a trusted proxy header, per-visitor limits don't work.
+12. **Check it**: `pnpm doctor --url https://mycomic.example` against the deployed site (with `--token`, or after `npx emdash login`; see [Setup checks](#setup-checks)). `pnpm smoke` and `pnpm leaks` ([Tests](#tests)) check the kit itself on a fresh build.
+
+## Run it
+
+```
+pnpm install                                        # at the repo root
+pnpm --filter @matterandmotion/webcomic-template dev
+```
+
+On a fresh database, open `/_emdash/admin` and run setup with **Include sample content** to load the demo comic.
+
 ## Plugins
 
 `astro.config.mjs` installs eight plugins, all in-process, and notify's supporter-email task (below):
@@ -64,19 +90,6 @@ A comic gets early access when it's **scheduled** and its series has **Early acc
 
 **Caching.** Public pages are cached (in memory on Node, Cloudflare's cache on Workers) for a few minutes; EmDash clears them when their content changes. Each one says so by calling `cachePublic()` from `src/lib/cache.ts`. Pages that differ per reader (`/early`, the reader pages, `/subscribe`, `/support`, the private feed) send `Cache-Control: private, no-store` and never call it: the cache keeps one copy per address for everyone, and only anonymous visits are stored. A cached page is the anonymous one, so signed-in readers see it too: keep personal touches off cached pages, or load them in the browser.
 
-## Email updates
-
-Readers subscribe at `/subscribe` and confirm by email; every email links to a page where they can unsubscribe. `pnpm migrate` has already set notify's **Collections** to `comics`. To send the emails, pick one:
-
-- **The site's own email (SMTP)**, for a small list. Set up EmDash's email settings with your email provider's SMTP details (port 587 or 465), in the admin or with `EMAIL_SMTP_*` variables. Notify uses it when no Resend key is set. It sends up to 10 emails a minute (fewer when the mail server is slow), and the emails have no one-click unsubscribe button in mail apps or automatic bounce handling.
-- **[Resend](https://resend.com)**, for a larger list. Verify your sending domain and create an API key, then under **Plugins → Notify** enter the key and a from address on that domain. It sends up to 600 emails a minute, with one-click unsubscribe and bounce handling.
-
-Either way, set `EMDASH_ENCRYPTION_KEY` first (a Worker secret on Cloudflare) if you save a password or API key in the admin: EmDash encrypts it with that key. Keep a copy with your backups.
-
-Until one is set up, the form answers that email updates aren't set up yet.
-
-**On Cloudflare, redeploy after saving the site's email settings.** Each running copy of the site reads which email provider to use when it starts, and saving the settings only updates the copy that handled the save, so until the others restart some requests still find no email set up. A redeploy restarts them all. Comics are sent by a task that runs every minute: on Cloudflare that's the cron trigger in `wrangler.jsonc`. The plugin's README covers bounces and its other settings.
-
 ## Support and membership
 
 `emdash-payments` keeps the tiers, products and tips; set it up (Stripe, Patreon, Ko-fi) as its [README](https://github.com/matterandmotion/emdash-plugins/tree/main/packages/payments) explains. The template's pages use its components, styled from the design tokens in `src/styles/payments.css`:
@@ -104,6 +117,19 @@ When a comic opens to supporters early, `emdash-notify` emails the readers who h
 
 The first run only notes the time, so turning this on never emails about comics that opened before.
 
+## Email updates
+
+Readers subscribe at `/subscribe` and confirm by email; every email links to a page where they can unsubscribe. `pnpm migrate` has already set notify's **Collections** to `comics`. To send the emails, pick one:
+
+- **The site's own email (SMTP)**, for a small list. Set up EmDash's email settings with your email provider's SMTP details (port 587 or 465), in the admin or with `EMAIL_SMTP_*` variables. Notify uses it when no Resend key is set. It sends up to 10 emails a minute (fewer when the mail server is slow), and the emails have no one-click unsubscribe button in mail apps or automatic bounce handling.
+- **[Resend](https://resend.com)**, for a larger list. Verify your sending domain and create an API key, then under **Plugins → Notify** enter the key and a from address on that domain. It sends up to 600 emails a minute, with one-click unsubscribe and bounce handling.
+
+Either way, set `EMDASH_ENCRYPTION_KEY` first (a Worker secret on Cloudflare) if you save a password or API key in the admin: EmDash encrypts it with that key. Keep a copy with your backups.
+
+Until one is set up, the form answers that email updates aren't set up yet.
+
+**On Cloudflare, redeploy after saving the site's email settings.** Each running copy of the site reads which email provider to use when it starts, and saving the settings only updates the copy that handled the save, so until the others restart some requests still find no email set up. A redeploy restarts them all. Comics are sent by a task that runs every minute: on Cloudflare that's the cron trigger in `wrangler.jsonc`. The plugin's README covers bounces and its other settings.
+
 ## Your site's address
 
 Set `EMDASH_SITE_URL` to the site's address (for example `https://mycomic.example`). Links in emails use it. Without it, or the Site URL below, they use the address the site was set up at, if EmDash recorded one, and supporter emails aren't sent at all when there's none.
@@ -125,35 +151,26 @@ EMDASH_SITE_URL=https://mycomic.example EMDASH_TRUSTED_PROXY_HEADERS=x-forwarded
 
 On Cloudflare Workers, EmDash reads the address from Cloudflare's own headers, so there's nothing to set. `pnpm doctor --url https://mycomic.example` warns about a site that doesn't answer through Cloudflare when it can't find the setting. It can't see the server's environment, so if the server has it already, run `doctor` with the same variable set.
 
-## Old links
-
-After `emdash-webcomic import`, old paths such as `/comic/2019/03/the-slug/` redirect through EmDash's redirects. WordPress also used query-string addresses (`/?p=123`, `/?comic=the-slug`), which EmDash's redirects can't match. The import adds those to `src/legacy-redirects.json`, and `src/middleware.ts` redirects them, after the reader guard. Commit the file and deploy after an import.
-
-## Run it
-
-```
-pnpm install                                        # at the repo root
-pnpm --filter @matterandmotion/webcomic-template dev
-```
-
-On a fresh database, open `/_emdash/admin` and run setup with **Include sample content** to load the demo comic.
-
-## Setup checks
-
-With the site running, `pnpm doctor` checks it's set up the way the kit expects (including the reader guard, sign-in email and early access's tiers), and `pnpm migrate` adds what's missing after you update the kit's packages: fields, taxonomies, plugin settings, supporter tiers early access names, and the index behind comic navigation. Both come from [`@matterandmotion/emdash-webcomic-cli`](../../packages/webcomic-cli/README.md); add `--url` and `--token` for a deployed site.
-
-## Tests
-
-- `pnpm smoke` (at the repo root) builds the site for Node and checks it on a fresh database, including early access for anonymous visitors (one locked page for every address, and the redirect after release, which never follows the address's series), the reader guard with a reader's token, which pages the route cache keeps, the bookmark buttons' markup, the account page signed in (its lists, export, deletion and sign-out), and supporting: `/support` with and without a tier, the account page's membership sections, the email confirmation page, the private feed (tokens, rotation, revocation, `404`s), supporter-only comments turned on and off, a product's buy button with and without Turnstile, and the links to your Patreon and Ko-fi pages.
-- `pnpm leaks` (at the repo root, after `pnpm smoke`) runs the leak suite on that build: anonymous visitors, readers and supporters, with sessions and bearer tokens, must never see unpublished comics, posts or their images through any page, feed, sitemap, search, API, MCP or the route cache, while supporters read early access (also through their private feed); with supporter-only comments on, comments from visitors and readers without a tier are refused. See [`e2e/README.md`](../../e2e/README.md).
-- `node e2e/early-access.mjs --start` (at the repo root) runs the dev server and goes through a reader's sign-up by email, the reader guard, early access refused (one locked page for every address a reader can't open) and then granted, and the redirect at release, which goes to the comic's own series whatever the address says.
-
 ## Builds
 
 - **Node:** `pnpm build` (SQLite and local media), then run it as "Running on Node" explains.
 - **Cloudflare Workers:** `pnpm build:cloudflare` (D1, R2, Worker Loader). Fill in `database_id` in `wrangler.jsonc` first, and add your site's address to `vars` as `EMDASH_SITE_URL` (for example `https://mycomic.example`): EmDash only resizes images when it knows the address while building, and `astro.config.mjs` reads it from there. To build against another wrangler config, one per deployment for example, set `WRANGLER_CONFIG` to its path.
 
 Setup with **Include sample content** downloads the demo comic's images from this repository on GitHub, so the site needs internet access then. On Cloudflare they're stored in R2 like any upload.
+
+## Setup checks
+
+With the site running, `pnpm doctor` checks it's set up the way the kit expects (including the reader guard, sign-in email and early access's tiers), and `pnpm migrate` adds what's missing after you update the kit's packages: fields, taxonomies, plugin settings, supporter tiers early access names, and the index behind comic navigation. Both come from [`@matterandmotion/emdash-webcomic-cli`](../../packages/webcomic-cli/README.md); add `--url` and `--token` for a deployed site.
+
+## Old links
+
+After `emdash-webcomic import`, old paths such as `/comic/2019/03/the-slug/` redirect through EmDash's redirects. WordPress also used query-string addresses (`/?p=123`, `/?comic=the-slug`), which EmDash's redirects can't match. The import adds those to `src/legacy-redirects.json`, and `src/middleware.ts` redirects them, after the reader guard. Commit the file and deploy after an import.
+
+## Tests
+
+- `pnpm smoke` (at the repo root) builds the site for Node and checks it on a fresh database, including early access for anonymous visitors (one locked page for every address, and the redirect after release, which never follows the address's series), the reader guard with a reader's token, which pages the route cache keeps, the bookmark buttons' markup, the account page signed in (its lists, export, deletion and sign-out), and supporting: `/support` with and without a tier, the account page's membership sections, the email confirmation page, the private feed (tokens, rotation, revocation, `404`s), supporter-only comments turned on and off, a product's buy button with and without Turnstile, and the links to your Patreon and Ko-fi pages.
+- `pnpm leaks` (at the repo root, after `pnpm smoke`) runs the leak suite on that build: anonymous visitors, readers and supporters, with sessions and bearer tokens, must never see unpublished comics, posts or their images through any page, feed, sitemap, search, API, MCP or the route cache, while supporters read early access (also through their private feed); with supporter-only comments on, comments from visitors and readers without a tier are refused. See [`e2e/README.md`](../../e2e/README.md).
+- `node e2e/early-access.mjs --start` (at the repo root) runs the dev server and goes through a reader's sign-up by email, the reader guard, early access refused (one locked page for every address a reader can't open) and then granted, and the redirect at release, which goes to the comic's own series whatever the address says.
 
 ## License
 
