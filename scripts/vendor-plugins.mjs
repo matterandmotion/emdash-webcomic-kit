@@ -33,6 +33,9 @@ const PACKAGES = [
 	"@matterandmotion/emdash-payments",
 	"@matterandmotion/emdash-readers",
 	"@matterandmotion/emdash-bookmarks",
+	// On npm as 0.2.0; vendored for supporter emails and the shared
+	// account/export and account/purge answers (back to npm from 0.3.0).
+	"@matterandmotion/emdash-notify",
 ];
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
