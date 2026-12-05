@@ -264,3 +264,28 @@ export function callsReaderGuard(source: string, readersPackage: string): boolea
 	).test(code);
 	return imported && /\breaderGuard\s*\(/.test(code);
 }
+
+/** The site's Astro config (`astro.config.*`), or null when it has none. */
+export function readAstroConfig(root: string): { path: string; source: string } | null {
+	for (const name of ASTRO_CONFIGS) {
+		const path = join(root, name);
+		if (existsSync(path)) return { path, source: readFileSync(path, "utf8") };
+	}
+	return null;
+}
+
+/**
+ * The plugin IDs in an Astro config's `purgeTargets: [...]` (emdash-readers),
+ * in order, or null when it has no such list written out as strings.
+ * Comments don't count.
+ */
+export function readPurgeTargets(source: string): string[] | null {
+	const match = /\bpurgeTargets\s*:\s*\[([^\]]*)\]/.exec(stripCodeComments(source));
+	if (!match) return null;
+	return [...(match[1] ?? "").matchAll(/["'`]([^"'`]+)["'`]/g)].map((item) => item[1] as string);
+}
+
+/** Whether an Astro config sets EmDash's `trustedProxyHeaders`. Comments don't count. */
+export function setsTrustedProxyHeaders(source: string): boolean {
+	return /\btrustedProxyHeaders\s*:/.test(stripCodeComments(source));
+}

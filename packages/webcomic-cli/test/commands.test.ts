@@ -154,6 +154,15 @@ describe("migrate", () => {
 		const second = await run(["migrate", "--yes"], site);
 		expect(second.code).toBe(0);
 		expect(second.stdout).toContain("Nothing to change.");
+
+		// The index blocks deleting the fields it covers (docs/emdash-upgrades.md §2).
+		const checked = await run(["doctor", "--json"], site);
+		const { checks } = JSON.parse(checked.stdout) as {
+			checks: Array<{ id: string; status: string; details: string[] }>;
+		};
+		const index = checks.find((check) => check.id === "navigation-index");
+		expect(index?.status).toBe("ok");
+		expect(index?.details[1]).toContain("DROP INDEX mm_series_nav_comics;");
 	});
 
 	it("stops at the first failure and says how far it got", async () => {
@@ -438,7 +447,7 @@ describe("with reader accounts and early access", () => {
 			'Set mm-series reservedSlugs from (empty) to "_emdash, account, archive, early, search, sign-in, sign-out"',
 		);
 		expect(dry.stdout).toContain(
-			'Create the supporter tier "supporter" in emdash-payments (named by series "lighthouse")',
+			'Create the supporter tier "supporter" in emdash-payments at rank 1 (named by series "lighthouse")',
 		);
 		expect(site.tiers).toEqual([]);
 
@@ -454,16 +463,144 @@ describe("with reader accounts and early access", () => {
 		expect(again.stdout).toContain("Nothing to change.");
 	});
 
-	it("counts emdash-releases' default tier, and leaves existing tiers alone", async () => {
+	it("ranks the tiers it creates on a site without any in a stable order", async () => {
 		const site = earlySite();
-		site.tiers = [{ slug: "supporter", name: "Supporter", rank: 1 }];
 		const releases = site.settings.get("mm-releases");
 		if (releases) releases.values.defaultTier = "gold-tier";
+		const applied = await run(["migrate", "--yes"], site);
+		expect(applied.code).toBe(0);
+		expect(site.tiers).toEqual([
+			{ slug: "gold-tier", name: "Gold tier", rank: 1 },
+			{ slug: "supporter", name: "Supporter", rank: 2 },
+		]);
+	});
+
+	// Review finding S-1: a tier created at rank 1 next to an existing rank-1
+	// tier opened its comics to every reader who paid for the old one.
+	it("leaves a missing tier to the creator once payments has tiers, and doctor keeps warning", async () => {
+		const site = earlySite();
+		site.tiers = [{ slug: "supporter", name: "Supporter", rank: 1 }];
+		site.content.set("series", [
+			{
+				id: "s1",
+				slug: "lighthouse",
+				status: "published",
+				data: { early_access_days: 7, early_access_tier: "gold" },
+			},
+		]);
+		const releases = site.settings.get("mm-releases");
+		if (releases) releases.values.defaultTier = "supporter";
 		const dry = await run(["migrate", "--dry-run"], site);
+		expect(dry.stdout).not.toContain("Create the supporter tier");
+		expect(dry.stdout).toContain("To do by hand:");
 		expect(dry.stdout).toContain(
-			'Create the supporter tier "gold-tier" in emdash-payments (named by mm-releases defaultTier)',
+			'Add the supporter tier "gold" in the admin (Payments → Tiers), named by series "lighthouse", and rank it against your other tiers (supporter)',
 		);
-		expect(dry.stdout).not.toContain('tier "supporter"');
+
+		const applied = await run(["migrate", "--yes"], site);
+		expect(applied.code).toBe(0);
+		expect(site.tiers).toEqual([{ slug: "supporter", name: "Supporter", rank: 1 }]);
+		expect(site.log).not.toContain("POST plugins/mm-payments/tiers/save");
+
+		const { byId } = await doctor(site);
+		const early = byId("early-access");
+		expect(early?.status).toBe("warn");
+		expect(early?.details).toContain(
+			'series "lighthouse" asks for the tier "gold", which emdash-payments doesn\'t have, so nobody can read those comics early.',
+		);
+		expect(early?.fix).toContain("Payments → Tiers");
+		expect(early?.fix).not.toContain("migrate`.");
+	});
+
+	it("checks that mm-payments is the last purge target", async () => {
+		withReaders(
+			readFileSync(
+				new URL("../../../templates/webcomic/src/middleware.ts", import.meta.url),
+				"utf8",
+			),
+		);
+		writeFileSync(
+			join(dir, "astro.config.mjs"),
+			readFileSync(
+				new URL("../../../templates/webcomic/astro.config.mjs", import.meta.url),
+				"utf8",
+			),
+		);
+		const template = await doctor(earlySite());
+		expect(template.byId("purge-order")).toMatchObject({
+			status: "ok",
+			details: ["purgeTargets: mm-bookmarks, mm-notify, mm-payments (mm-payments last)"],
+		});
+
+		writeFileSync(
+			join(dir, "astro.config.mjs"),
+			'// purgeTargets: ["mm-notify"]\nreaders({ purgeTargets: ["mm-bookmarks", "mm-payments", "mm-notify"] });\n',
+		);
+		const early = await doctor(earlySite());
+		expect(early.byId("purge-order")).toMatchObject({
+			status: "warn",
+			fix: "List mm-payments last in purgeTargets.",
+		});
+		expect(early.byId("purge-order")?.details[0]).toContain("before mm-notify");
+	});
+
+	describe("on a site that isn't local", () => {
+		const URL_REMOTE = "https://comic.example";
+
+		async function remoteDoctor(
+			site: ReturnType<typeof createFakeSite>,
+			env: Record<string, string> = {},
+		) {
+			let stdout = "";
+			const code = await main(["doctor", "--json", "--url", URL_REMOTE], {
+				stdout: (text) => {
+					stdout += text;
+				},
+				stderr: () => {},
+				interactive: false,
+				prompt: async () => "",
+				cwd: dir,
+				env: { EMDASH_TOKEN: site.token, XDG_CONFIG_HOME: join(dir, "config"), ...env },
+				fetch: site.fetch,
+			});
+			const { checks } = JSON.parse(stdout) as { checks: Checks };
+			return { code, byId: (id: string) => checks.find((check) => check.id === id) };
+		}
+
+		it("warns when a Node site's sign-in limits can't see client addresses (review S-8)", async () => {
+			withReaders("");
+			const site = earlySite();
+			const node = await remoteDoctor(site);
+			expect(node.byId("client-addresses")).toMatchObject({ status: "warn" });
+			expect(node.byId("client-addresses")?.fix).toContain("EMDASH_TRUSTED_PROXY_HEADERS");
+
+			site.cloudflare = true;
+			const cloudflare = await remoteDoctor(site);
+			expect(cloudflare.byId("client-addresses")?.status).toBe("ok");
+
+			site.cloudflare = false;
+			const set = await remoteDoctor(site, { EMDASH_TRUSTED_PROXY_HEADERS: "x-forwarded-for" });
+			expect(set.byId("client-addresses")).toMatchObject({
+				status: "ok",
+				details: [
+					"EMDASH_TRUSTED_PROXY_HEADERS is x-forwarded-for here; the server needs the same.",
+				],
+			});
+
+			writeFileSync(
+				join(dir, "astro.config.mjs"),
+				'export default { trustedProxyHeaders: ["x-real-ip"] };\n',
+			);
+			const config = await remoteDoctor(site);
+			expect(config.byId("client-addresses")?.status).toBe("ok");
+		});
+
+		it("has no sign-in limits check without emdash-readers, or on a local site", async () => {
+			const site = earlySite();
+			expect((await remoteDoctor(site)).byId("client-addresses")).toBeUndefined();
+			withReaders("");
+			expect((await doctor(site)).byId("client-addresses")).toBeUndefined();
+		});
 	});
 });
 

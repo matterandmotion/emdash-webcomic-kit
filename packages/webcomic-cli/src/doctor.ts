@@ -5,7 +5,10 @@ import {
 	callsReaderGuard,
 	compareVersions,
 	projectDependsOn,
+	readAstroConfig,
 	readMiddleware,
+	readPurgeTargets,
+	setsTrustedProxyHeaders,
 	type WranglerConfig,
 } from "./project.js";
 import {
@@ -19,9 +22,10 @@ import {
 	KIT_PLUGINS,
 	type KitOptions,
 	navigationIndex,
+	PAYMENTS_PLUGIN_ID,
 	READERS_PACKAGE,
 } from "./requirements.js";
-import { ADMIN_ROLE, type Site } from "./site.js";
+import { ADMIN_ROLE, isLocalUrl, type Site } from "./site.js";
 import {
 	activePlugins,
 	explain,
@@ -30,7 +34,7 @@ import {
 	readSiteState,
 	type SiteState,
 } from "./state.js";
-import { planTiers, readSupporterState, type SupporterState } from "./supporters.js";
+import { missingTiers, readSupporterState, type SupporterState } from "./supporters.js";
 
 /**
  * `doctor`: checks that a webcomic site is set up the way the kit expects. It
@@ -57,6 +61,8 @@ export interface DoctorInput {
 	site: Site;
 	database: Database | { reason: string };
 	kit?: KitOptions;
+	/** doctor's own environment (for `EMDASH_TRUSTED_PROXY_HEADERS`). */
+	env?: Record<string, string | undefined>;
 }
 
 export const MIN_EMDASH_VERSION = "1.6.0";
@@ -112,6 +118,8 @@ function projectChecks(input: DoctorInput): Check[] {
 	}
 	const guard = readerGuardCheck(input.root);
 	if (guard) checks.push(guard);
+	const purge = purgeOrderCheck(input.root);
+	if (purge) checks.push(purge);
 
 	const wrangler = input.wrangler;
 	if (wrangler && "unreadable" in wrangler) {
@@ -176,6 +184,84 @@ function readerGuardCheck(root: string): Check | null {
 		);
 	}
 	return check("reader-guard", title, "ok", [`${middleware.path} calls readerGuard()`]);
+}
+
+/**
+ * emdash-readers' `purgeTargets` run in order when a reader deletes their
+ * account, and deletion stops at the first that fails, with no rollback.
+ * emdash-payments' purge cancels the reader's Stripe subscriptions, which
+ * can't be undone, so it goes last: otherwise a later failure leaves the
+ * account in place with its paid membership gone.
+ */
+function purgeOrderCheck(root: string): Check | null {
+	if (!projectDependsOn(root, READERS_PACKAGE)) return null;
+	const config = readAstroConfig(root);
+	const targets = config ? readPurgeTargets(config.source) : null;
+	if (!config || !targets?.includes(PAYMENTS_PLUGIN_ID)) return null;
+	const title = "Account deletion";
+	const after = targets.slice(targets.indexOf(PAYMENTS_PLUGIN_ID) + 1);
+	if (after.length === 0) {
+		return check("purge-order", title, "ok", [
+			`purgeTargets: ${targets.join(", ")} (${PAYMENTS_PLUGIN_ID} last)`,
+		]);
+	}
+	return check(
+		"purge-order",
+		title,
+		"warn",
+		[
+			`${config.path} lists ${PAYMENTS_PLUGIN_ID} before ${after.join(", ")} in readers' purgeTargets. Deleting an account runs them in order and stops at the first that fails; payments cancels the reader's Stripe subscriptions, which can't be undone, so a later failure would leave the account with its membership gone.`,
+		],
+		`List ${PAYMENTS_PLUGIN_ID} last in purgeTargets.`,
+	);
+}
+
+/**
+ * emdash-readers limits sign-in emails per address and per client network.
+ * On Cloudflare EmDash reads the client's address from Cloudflare's headers;
+ * a Node server only knows it from a proxy header it's told to trust
+ * (`EMDASH_TRUSTED_PROXY_HEADERS` or `trustedProxyHeaders`), and without one
+ * only the per-address limit applies. doctor can't see the server's
+ * environment, so it warns for a site that isn't local and doesn't answer
+ * through Cloudflare, unless astro.config or doctor's own environment sets
+ * the headers.
+ */
+async function clientAddressCheck(input: DoctorInput): Promise<Check | null> {
+	if (!input.root || !projectDependsOn(input.root, READERS_PACKAGE)) return null;
+	if (isLocalUrl(input.site.url)) return null;
+	const title = "Sign-in limits";
+	const config = readAstroConfig(input.root);
+	if (config && setsTrustedProxyHeaders(config.source)) {
+		return check("client-addresses", title, "ok", [
+			`${config.path} sets trustedProxyHeaders, so readers' per-network sign-in limit sees client addresses.`,
+		]);
+	}
+	const fromEnv = input.env?.EMDASH_TRUSTED_PROXY_HEADERS?.trim();
+	if (fromEnv) {
+		return check("client-addresses", title, "ok", [
+			`EMDASH_TRUSTED_PROXY_HEADERS is ${fromEnv} here; the server needs the same.`,
+		]);
+	}
+	let cloudflare: boolean;
+	try {
+		cloudflare = await input.site.servedByCloudflare();
+	} catch (error) {
+		return check("client-addresses", title, "skip", [explain(error)]);
+	}
+	if (cloudflare) {
+		return check("client-addresses", title, "ok", [
+			"The site answers through Cloudflare. On Workers, EmDash reads the client's address from Cloudflare's headers. A Node server behind Cloudflare's proxy needs EMDASH_TRUSTED_PROXY_HEADERS=cf-connecting-ip in its environment.",
+		]);
+	}
+	return check(
+		"client-addresses",
+		title,
+		"warn",
+		[
+			"The site doesn't answer through Cloudflare, so it runs on a server of its own (Node). There, readers' per-network limit on sign-in emails only works when EmDash trusts a header your proxy sets with the client's address; without one, only the per-address limit applies. doctor can't see the server's environment: if it already has EMDASH_TRUSTED_PROXY_HEADERS, run doctor with the same variable set.",
+		],
+		"Set EMDASH_TRUSTED_PROXY_HEADERS in the server's environment to the header your reverse proxy sets (such as x-forwarded-for or x-real-ip), and only behind a proxy that overwrites it.",
+	);
 }
 
 function pluginCheck(state: SiteState): Check {
@@ -301,12 +387,14 @@ function earlyAccessCheck(supporters: SupporterState): Check | null {
 			"Add @matterandmotion/emdash-readers to astro.config (see its README).",
 		);
 	}
-	const missing = planTiers(supporters);
-	for (const change of missing) {
-		if (change.kind !== "create-tier") continue;
+	// migrate creates tiers only on a site that has none (supporters.ts, planTiers).
+	const hasTiers = supporters.tiers?.ok === true && supporters.tiers.value.length > 0;
+	for (const tier of missingTiers(supporters)) {
 		warn(
-			`${change.wantedBy.join(", ")} ${change.wantedBy.length === 1 ? "asks" : "ask"} for the tier "${change.slug}", which emdash-payments doesn't have, so nobody can read those comics early.`,
-			MIGRATE_FIX,
+			`${tier.wantedBy.join(", ")} ${tier.wantedBy.length === 1 ? "asks" : "ask"} for the tier "${tier.slug}", which emdash-payments doesn't have, so nobody can read those comics early.`,
+			hasTiers
+				? "Add the missing tiers in the admin (Payments → Tiers) and rank them against your other tiers: a reader's best tier opens everything ranked at or below it. migrate doesn't create them once the site has tiers."
+				: MIGRATE_FIX,
 		);
 	}
 	for (const part of [supporters.tiers, supporters.wanted, supporters.paymentProblems]) {
@@ -423,6 +511,8 @@ async function indexCheck(input: DoctorInput, kit: KitOptions): Promise<Check> {
 		if (await input.database.hasIndex(index.name)) {
 			return check("navigation-index", title, "ok", [
 				`${index.name} in the ${input.database.description}`,
+				// SQLite won't drop a column an index uses (docs/emdash-upgrades.md §2).
+				`While it exists, deleting the ${kit.collection} series or number field fails (SQLite won't drop an indexed column). To delete one, run DROP INDEX ${index.name}; first.`,
 			]);
 		}
 		return check(
@@ -543,6 +633,7 @@ export async function runDoctor(input: DoctorInput): Promise<Check[]> {
 	);
 	for (const result of [
 		readerSignInCheck(supporters),
+		await clientAddressCheck(input),
 		earlyAccessCheck(supporters),
 		supporterEmailsCheck(supporters),
 	]) {

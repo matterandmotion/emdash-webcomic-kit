@@ -219,6 +219,7 @@ export async function main(argv: readonly string[], io: Io): Promise<number> {
 			connection,
 			site,
 			database,
+			env: io.env,
 		});
 		io.stdout(
 			values.json ? `${JSON.stringify({ checks }, null, 2)}\n` : `${formatChecks(checks, style)}\n`,

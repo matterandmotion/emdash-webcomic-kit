@@ -50,6 +50,8 @@ export interface FakeSiteState {
 	emailAvailable: boolean;
 	/** The site's chosen address (`settings/domain`), or null when none is set. */
 	siteOrigin: string | null;
+	/** Whether responses come through Cloudflare (a `cf-ray` header). */
+	cloudflare: boolean;
 }
 
 export interface FakeEntry {
@@ -120,6 +122,7 @@ export function createFakeSite(
 		authProviders: (options.plugins ?? []).includes("mm-readers") ? ["readers"] : [],
 		emailAvailable: true,
 		siteOrigin: "https://comic.example",
+		cloudflare: false,
 	};
 	if (state.plugins.some((plugin) => plugin.id === "mm-releases")) {
 		state.settings.set("mm-releases", {
@@ -154,6 +157,15 @@ export function createFakeSite(
 		state.lastHeaders = headers;
 		const path = url.pathname.replace(/^\/_emdash\/api\//, "");
 		state.log.push(`${method} ${path}`);
+		// Public, like EmDash's: no sign-in needed.
+		if (path === "health" && method === "GET") {
+			return new Response(JSON.stringify({ success: true, data: { product: "emdash" } }), {
+				headers: {
+					"Content-Type": "application/json",
+					...(state.cloudflare ? { "cf-ray": "8f0000000000abcd-LHR" } : {}),
+				},
+			});
+		}
 		if (headers.get("Authorization") !== `Bearer ${state.token}`) {
 			return fail(401, "UNAUTHORIZED", "Authentication required");
 		}

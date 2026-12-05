@@ -69,7 +69,9 @@ export async function planMigrate(input: MigrateInput): Promise<MigratePlan> {
 		releasesSettings?.ok ? releasesSettings.value : undefined,
 		{ checks: false },
 	);
-	changes.push(...planTiers(supporters));
+	const tiers = planTiers(supporters);
+	changes.push(...tiers.changes);
+	manual.push(...tiers.manual);
 	if (supporters.tiers && !supporters.tiers.ok) {
 		skipped.push(`Supporter tiers: ${supporters.tiers.error}`);
 	} else if (supporters.wanted && !supporters.wanted.ok) {

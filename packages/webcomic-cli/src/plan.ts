@@ -174,6 +174,6 @@ export function describeChange(change: Change): string {
 		case "create-index":
 			return `Create the navigation index ${change.name} in the ${change.database}`;
 		case "create-tier":
-			return `Create the supporter tier "${change.slug}" in emdash-payments (named by ${change.wantedBy.join(", ")}); add its Stripe price or Patreon tier afterwards`;
+			return `Create the supporter tier "${change.slug}" in emdash-payments at rank ${change.rank} (named by ${change.wantedBy.join(", ")}); add its Stripe price or Patreon tier afterwards`;
 	}
 }

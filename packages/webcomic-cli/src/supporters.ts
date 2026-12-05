@@ -141,21 +141,56 @@ function tierName(slug: string): string {
 	return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-/**
- * Tiers that early access names but emdash-payments doesn't have. `migrate`
- * creates them, without a Stripe price or Patreon tier: nobody can get them
- * until the creator adds one, but early access then works without renaming
- * anything.
- */
-export function planTiers(state: SupporterState): Change[] {
+/** A tier that early access names but emdash-payments doesn't have, and who names it. */
+export interface MissingTier {
+	slug: string;
+	wantedBy: string[];
+}
+
+/** Tiers that early access names but emdash-payments doesn't have, by slug. */
+export function missingTiers(state: SupporterState): MissingTier[] {
 	if (!state.tiers?.ok || !state.wanted?.ok) return [];
 	const have = new Set(state.tiers.value);
-	const changes: Change[] = [];
-	for (const [slug, wantedBy] of state.wanted.value) {
-		if (have.has(slug)) continue;
-		changes.push({ kind: "create-tier", slug, name: tierName(slug), rank: 1, wantedBy });
+	return [...state.wanted.value]
+		.filter(([slug]) => !have.has(slug))
+		.map(([slug, wantedBy]) => ({ slug, wantedBy }))
+		.sort((a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0));
+}
+
+/**
+ * What `migrate` does about missing tiers. A tier's rank decides who reads
+ * what (a reader's best tier opens everything ranked at or below it), so
+ * `migrate` only creates tiers on a site that has none yet: there, early
+ * access then works without renaming anything, and nobody can get a tier
+ * until the creator adds its Stripe price or Patreon tier. They're ranked 1,
+ * 2, … in alphabetical order, for the creator to check. When the site has
+ * tiers already, a new one at any rank would open its comics to some
+ * existing supporters or shut others out, so it's left for the creator to
+ * add and rank (`manual`), and `doctor` keeps reporting it.
+ */
+export function planTiers(state: SupporterState): { changes: Change[]; manual: string[] } {
+	const missing = missingTiers(state);
+	if (missing.length === 0) return { changes: [], manual: [] };
+	const existing = state.tiers?.ok ? state.tiers.value : [];
+	if (existing.length > 0) {
+		return {
+			changes: [],
+			manual: missing.map(
+				(tier) =>
+					`Add the supporter tier "${tier.slug}" in the admin (Payments → Tiers), named by ${tier.wantedBy.join(", ")}, and rank it against your other tiers (${existing.join(", ")}): a reader's best tier opens everything ranked at or below it. migrate doesn't create it, because any rank it picked could open those comics to supporters who shouldn't read them.`,
+			),
+		};
 	}
-	return changes;
+	return {
+		changes: missing.map((tier, index) => ({
+			kind: "create-tier",
+			slug: tier.slug,
+			name: tierName(tier.slug),
+			rank: index + 1,
+			wantedBy: tier.wantedBy,
+		})),
+		manual: [],
+	};
 }
 
 /** Creates a tier through emdash-payments' `tiers/save` route. */

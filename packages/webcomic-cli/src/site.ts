@@ -356,6 +356,21 @@ export class Site {
 		return typeof domain.siteOrigin === "string" && domain.siteOrigin ? domain.siteOrigin : null;
 	}
 
+	/**
+	 * Whether the site answers through Cloudflare (a `cf-ray` header on
+	 * EmDash's public health route): on Workers, or a server behind
+	 * Cloudflare's proxy. False for a server answering by itself or behind
+	 * another proxy.
+	 */
+	async servedByCloudflare(): Promise<boolean> {
+		const response = await this.#fetch(`${this.url}/_emdash/api/health`, {
+			headers: this.#headers,
+			redirect: "manual",
+		});
+		await response.body?.cancel();
+		return response.headers.has("cf-ray");
+	}
+
 	/** Calls a plugin's route (`POST /_emdash/api/plugins/<id>/<route>`) and returns its data. */
 	pluginRoute<T>(id: string, route: string, body: Record<string, unknown> = {}): Promise<T> {
 		return this.request("POST", `plugins/${encodeURIComponent(id)}/${route}`, body);
