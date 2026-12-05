@@ -258,7 +258,7 @@ async function clientAddressCheck(input: DoctorInput): Promise<Check | null> {
 		title,
 		"warn",
 		[
-			"The site doesn't answer through Cloudflare, so it runs on a server of its own (Node). There, readers' per-network limit on sign-in emails only works when EmDash trusts a header your proxy sets with the client's address; without one, only the per-address limit applies. doctor can't see the server's environment: if it already has EMDASH_TRUSTED_PROXY_HEADERS, run doctor with the same variable set.",
+			"The site doesn't answer through Cloudflare, so it runs on a server of its own (Node). There, readers' per-network limit on sign-in emails only works when EmDash trusts a header your proxy sets with the client's address; without one, only the per-address limit and the site-wide cap (the Readers setting signInEmailsPerHour) are left, and a script can use the cap up for everyone. doctor can't see the server's environment: if it already has EMDASH_TRUSTED_PROXY_HEADERS, run doctor with the same variable set.",
 		],
 		"Set EMDASH_TRUSTED_PROXY_HEADERS in the server's environment to the header your reverse proxy sets (such as x-forwarded-for or x-real-ip), and only behind a proxy that overwrites it.",
 	);

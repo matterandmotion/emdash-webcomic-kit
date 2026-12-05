@@ -2,31 +2,31 @@
 	"@matterandmotion/emdash-releases": {
 		"file": "matterandmotion-emdash-releases.tgz",
 		"version": "0.0.0",
-		"commit": "fe4d2aa55af2708f9dfbb125a3b87d5a4429566e",
+		"commit": "6f8277585a8a025d7389068d3e5d588826546068",
 		"path": "packages/releases"
 	},
 	"@matterandmotion/emdash-payments": {
 		"file": "matterandmotion-emdash-payments.tgz",
 		"version": "0.0.0",
-		"commit": "fe4d2aa55af2708f9dfbb125a3b87d5a4429566e",
+		"commit": "6f8277585a8a025d7389068d3e5d588826546068",
 		"path": "packages/payments"
 	},
 	"@matterandmotion/emdash-readers": {
 		"file": "matterandmotion-emdash-readers.tgz",
 		"version": "0.0.0",
-		"commit": "fe4d2aa55af2708f9dfbb125a3b87d5a4429566e",
+		"commit": "6f8277585a8a025d7389068d3e5d588826546068",
 		"path": "packages/readers"
 	},
 	"@matterandmotion/emdash-bookmarks": {
 		"file": "matterandmotion-emdash-bookmarks.tgz",
 		"version": "0.0.0",
-		"commit": "fe4d2aa55af2708f9dfbb125a3b87d5a4429566e",
+		"commit": "6f8277585a8a025d7389068d3e5d588826546068",
 		"path": "packages/bookmarks"
 	},
 	"@matterandmotion/emdash-notify": {
 		"file": "matterandmotion-emdash-notify.tgz",
 		"version": "0.2.0",
-		"commit": "fe4d2aa55af2708f9dfbb125a3b87d5a4429566e",
+		"commit": "6f8277585a8a025d7389068d3e5d588826546068",
 		"path": "packages/notify"
 	}
 }
