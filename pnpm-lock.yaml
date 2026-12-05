@@ -1544,7 +1544,7 @@ packages:
     engines: {node: '>=22.16'}
 
   '@matterandmotion/emdash-readers@file:templates/webcomic/vendor/matterandmotion-emdash-readers.tgz':
-    resolution: {integrity: sha512-+Vj3WI8UBNYKoxFMEZCHNhFoBS29aatcwk0FVvWBZWBfc4ybfa6qKQ+2BcNyJDPKwRA4yywgWorrNCiKg80/nw==, tarball: file:templates/webcomic/vendor/matterandmotion-emdash-readers.tgz}
+    resolution: {integrity: sha512-2JAvmXM4K+abXKpHvQAPpoxSqG+UjW5AsLIevTU75xqMrCtGvoP3dHcrxw912NlfOH0n/45sOT9zojjdjl4lZg==, tarball: file:templates/webcomic/vendor/matterandmotion-emdash-readers.tgz}
     version: 0.0.0
     engines: {node: '>=22.16'}
     peerDependencies:
