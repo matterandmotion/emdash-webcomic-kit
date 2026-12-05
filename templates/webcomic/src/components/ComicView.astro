@@ -73,4 +73,9 @@ const href = (target: ComicData | undefined) => (target ? comicPath(target) : un
 		gap: var(--spacing-2) var(--spacing-3);
 		margin-block: 0.75rem;
 	}
+	/* The bookmark and follow buttons sit in the same row as the like button,
+	   and their note ("Saved in this browser") on a row of its own below. */
+	.comic__engagement :global(.reader-tools:not([hidden])) {
+		display: contents;
+	}
 </style>

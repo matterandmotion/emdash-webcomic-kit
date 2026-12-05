@@ -153,9 +153,15 @@ const signIn = signInPath(Astro.url.pathname);
 			note.hidden = false;
 		};
 		// Events come from any button on the page; answer near the one used.
-		tools.addEventListener("click", () => {
-			tools.dataset.lastUsed = String(Date.now());
-		});
+		// Capture, so this runs before the button's own handler, which can
+		// send its event before the click reaches this element (guest mode).
+		tools.addEventListener(
+			"click",
+			() => {
+				tools.dataset.lastUsed = String(Date.now());
+			},
+			{ capture: true },
+		);
 		const mine = () => Number(tools.dataset.lastUsed ?? 0) > Date.now() - 10_000;
 		document.addEventListener("mm-bookmarks:change", () => {
 			if (!mine()) return;
