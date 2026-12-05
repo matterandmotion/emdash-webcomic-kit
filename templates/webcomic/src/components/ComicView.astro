@@ -1,22 +1,26 @@
 ---
-// One comic: its pages, navigation, likes and views, transcript and notes,
-// using the reader components from @matterandmotion/emdash-comics and the
-// like button from @matterandmotion/emdash-engagement. Anything passed as
-// children (the comments, on a comic's own page) goes at the end.
+// One comic: its pages, navigation, likes and views, bookmark and follow
+// buttons, transcript and notes, using the reader components from
+// @matterandmotion/emdash-comics, the like button from
+// @matterandmotion/emdash-engagement and ReaderTools (emdash-bookmarks).
+// Anything passed as children (the comments, on a comic's own page) goes at
+// the end. `trackProgress` records "continue reading" (the comic's own page).
 import ComicNav from "@matterandmotion/emdash-comics/astro/ComicNav.astro";
 import ComicReader from "@matterandmotion/emdash-comics/astro/ComicReader.astro";
 import Transcript from "@matterandmotion/emdash-comics/astro/Transcript.astro";
 import Engagement from "@matterandmotion/emdash-engagement/astro/Engagement.astro";
 import { PortableText } from "emdash/ui";
 import { type ComicData, comicPath, getComicNav, type SeriesData, seriesPath } from "../lib/comics";
+import ReaderTools from "./ReaderTools.astro";
 
 interface Props {
 	comic: ComicData;
 	series?: SeriesData | undefined;
 	headingLevel?: "h1" | "h2";
+	trackProgress?: boolean;
 }
 
-const { comic, series, headingLevel = "h1" } = Astro.props;
+const { comic, series, headingLevel = "h1", trackProgress = false } = Astro.props;
 const nav = await getComicNav(comic);
 if (Astro.cache?.enabled) Astro.cache.set(nav.cacheHint);
 const Heading = headingLevel;
@@ -45,6 +49,7 @@ const href = (target: ComicData | undefined) => (target ? comicPath(target) : un
 
 	<div class="comic__engagement">
 		<Engagement collection="comics" id={comic.id} />
+		<ReaderTools id={comic.id} series={comic.series} seriesTitle={series?.title} progress={trackProgress} />
 	</div>
 
 	<Transcript pages={pages} />
@@ -62,7 +67,10 @@ const href = (target: ComicData | undefined) => (target ? comicPath(target) : un
 	}
 	.comic__engagement {
 		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
 		justify-content: center;
+		gap: var(--spacing-2) var(--spacing-3);
 		margin-block: 0.75rem;
 	}
 </style>

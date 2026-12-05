@@ -3,6 +3,7 @@
 // Run `pnpm build` first. Exits non-zero on the first failure.
 import { spawn } from "node:child_process";
 import { mkdirSync, rmSync } from "node:fs";
+import { accountChecks } from "./smoke-account.mjs";
 import { createFixture, earlyAccessChecks } from "./smoke-early.mjs";
 
 const port = process.env.PORT ?? "4931";
@@ -97,6 +98,9 @@ const checks = [
 	// emdash-payments and emdash-bookmarks: installed, no keys, nothing public.
 	["/_emdash/api/plugins/mm-payments/access/me", 401, null, null, "POST"],
 	["/_emdash/api/plugins/mm-bookmarks/state", 401, null, null, "POST"],
+	// Supporter emails (emdash-notify): the task's run route is for administrators.
+	["/_emdash/api/plugins/mm-supporter-emails/run", 401, null, null, "POST"],
+	["/_emdash/api/plugins/mm-no-such-plugin/run", 404, null, null, "POST"],
 ];
 
 async function waitForServer() {
@@ -194,6 +198,11 @@ try {
 	if (!commentOk) failed = true;
 
 	await earlyAccessChecks(base, fixture, (ok, label) => {
+		console.log(`${ok ? "ok  " : "FAIL"} ${label}`);
+		if (!ok) failed = true;
+	});
+
+	await accountChecks(base, `${dataDir}/data.db`, (ok, label) => {
 		console.log(`${ok ? "ok  " : "FAIL"} ${label}`);
 		if (!ok) failed = true;
 	});

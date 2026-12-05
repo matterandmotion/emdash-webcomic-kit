@@ -1,16 +1,21 @@
 ---
-// Home: the latest comic across all series, the series list and recent news.
+// Home: the latest comic across all series, the series list, "continue
+// reading" (filled in the browser, so the page stays cached) and recent news.
 import { getEmDashCollection } from "emdash";
 import ComicView from "../components/ComicView.astro";
+import ContinueReading from "../components/ContinueReading.astro";
 import SeriesNav from "../components/SeriesNav.astro";
 import Base from "../layouts/Base.astro";
 import { cachePublic } from "../lib/cache";
-import { comicPath, getLatestComic, getSeries } from "../lib/comics";
+import { comicPath, getLatestComic, getSeries, getSeriesList } from "../lib/comics";
 
 const { comic, cacheHint } = await getLatestComic();
 if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
 cachePublic(Astro, "listing");
 const series = comic ? (await getSeries(comic.series)).series : undefined;
+const { series: allSeries, cacheHint: seriesHint } = await getSeriesList();
+if (Astro.cache?.enabled) Astro.cache.set(seriesHint);
+const seriesTitles = Object.fromEntries(allSeries.map((item) => [item.slug, item.title]));
 const { entries: news } = await getEmDashCollection("posts", {
 	orderBy: { published_at: "desc" },
 	limit: 3,
@@ -31,6 +36,7 @@ const { entries: news } = await getEmDashCollection("posts", {
 				<p class="frame">No comics yet.</p>
 			)
 		}
+		<ContinueReading titles={seriesTitles} skip={comic?.id} />
 		{
 			news.length > 0 && (
 				<section class="frame news" aria-labelledby="news-heading">

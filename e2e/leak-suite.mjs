@@ -189,7 +189,13 @@ await runLeakSuite({
 	previewCollections: ["posts"],
 	/** Where an entry would show if it were published. */
 	pagePaths: (e) => {
-		if (e.collection === "comics") return [`/${e.series ?? SERIES}/${e.slug}`, `/comic/${e.slug}`];
+		if (e.collection === "comics")
+			return [
+				`/${e.series ?? SERIES}/${e.slug}`,
+				`/comic/${e.slug}`,
+				// By ID too: "continue reading" links there.
+				...(e.id ? [`/comic/${e.id}`] : []),
+			];
 		if (e.collection === "posts") return [`/posts/${e.slug}`];
 		return [];
 	},

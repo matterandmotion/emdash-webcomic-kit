@@ -1,23 +1,23 @@
 # Webcomic template
 
-Starter site for a webcomic on EmDash CMS: the content model, a demo comic, and the comic reader, archive and admin tools from [`@matterandmotion/emdash-comics`](../../packages/comics/README.md), with reader accounts and early access for supporters. In the admin, the comic collections and the **Bulk upload** page share a **Comics** folder in the sidebar. The support page, the account page's membership and bookmark sections, and supporter feeds come next (see `docs/architecture.md`).
+Starter site for a webcomic on EmDash CMS: the content model, a demo comic, and the comic reader, archive and admin tools from [`@matterandmotion/emdash-comics`](../../packages/comics/README.md), with reader accounts, bookmarks and "continue reading", and early access for supporters, who get an email when a comic opens to them. In the admin, the comic collections and the **Bulk upload** page share a **Comics** folder in the sidebar. The support page, the account page's membership sections, and supporter feeds come next (see `docs/architecture.md`).
 
 ## Plugins
 
-`astro.config.mjs` installs eight plugins, all in-process:
+`astro.config.mjs` installs eight plugins, all in-process, and notify's supporter-email task (below):
 
 | Plugin | Gives the site |
 |---|---|
 | [`emdash-comics`](../../packages/comics/README.md) | The comic page editor, bulk upload, comic blocks and searchable transcripts |
 | [`emdash-series`](https://github.com/matterandmotion/emdash-plugins/tree/main/packages/series) | Comic numbers, first/previous/next/latest links, and structured data naming each comic's series and number |
-| [`emdash-notify`](https://github.com/matterandmotion/emdash-plugins/tree/main/packages/notify) | Email updates for new comics |
+| [`emdash-notify`](https://github.com/matterandmotion/emdash-plugins/tree/main/packages/notify) | Email updates for new comics, and emails to supporters when a comic opens to them early |
 | [`emdash-engagement`](https://github.com/matterandmotion/emdash-plugins/tree/main/packages/engagement) | Likes and view counts on each comic |
 | [`emdash-releases`](https://github.com/matterandmotion/emdash-plugins/tree/main/packages/releases) | Release schedules and hiatus per series, early access for supporters, and the release slots **Bulk upload** schedules into |
 | [`emdash-payments`](https://github.com/matterandmotion/emdash-plugins/tree/main/packages/payments) | Supporter tiers (Stripe, Patreon, Ko-fi) and the check behind early access: does this reader hold the tier? |
 | [`emdash-readers`](https://github.com/matterandmotion/emdash-plugins/tree/main/packages/readers) | Reader accounts: sign-in by emailed link, the `/sign-in` and `/account` pages, account export and deletion, and the reader guard in `src/middleware.ts` |
-| [`emdash-bookmarks`](https://github.com/matterandmotion/emdash-plugins/tree/main/packages/bookmarks) | Readers' bookmarks, reading progress and follows (its buttons come with the next pages) |
+| [`emdash-bookmarks`](https://github.com/matterandmotion/emdash-plugins/tree/main/packages/bookmarks) | Readers' bookmarks, reading progress and follows: the buttons on comic and series pages, "continue reading", and the lists on `/account` |
 
-`emdash-releases`, `emdash-payments`, `emdash-readers` and `emdash-bookmarks` aren't on npm yet: the template installs them from `vendor/` (see `docs/architecture.md` §7). `@emdash-cms/auth` is listed because `emdash-readers` needs it.
+`emdash-releases`, `emdash-payments`, `emdash-readers` and `emdash-bookmarks` aren't on npm yet, and `emdash-notify`'s supporter emails aren't released (npm has 0.2.0): the template installs them from `vendor/` (see `docs/architecture.md` §7). `@emdash-cms/auth` is listed because `emdash-readers` needs it.
 
 The feeds come from [`emdash-feeds`](https://github.com/matterandmotion/emdash-plugins/tree/main/packages/feeds), a library rather than a plugin. Run `pnpm migrate` once the site is up: it fills in the settings these plugins need (below).
 
@@ -26,9 +26,9 @@ The feeds come from [`emdash-feeds`](https://github.com/matterandmotion/emdash-p
 | Path | What it shows |
 |---|---|
 | `/` | The latest comic, the series list and recent news |
-| `/<series>` | A series, with its posting schedule, a hiatus banner or a countdown to the next comic, its comics grouped by chapter, and links to follow it |
-| `/<series>/<slug>` | One comic: pages, first/previous/next/latest, likes and views, transcript, notes and comments |
-| `/comic/<slug>` | Redirects (301) to `/<series>/<slug>`. EmDash builds permalinks from this pattern. |
+| `/<series>` | A series, with its posting schedule, a hiatus banner or a countdown to the next comic, its comics grouped by chapter, ways to follow it, and where the reader left off |
+| `/<series>/<slug>` | One comic: pages, first/previous/next/latest, likes and views, bookmark and follow buttons, transcript, notes and comments |
+| `/comic/<slug>` | Redirects (301) to `/<series>/<slug>`. EmDash builds permalinks from this pattern. A published comic's ID works too (302), for "continue reading". |
 | `/archive` | Every series and comic |
 | `/feed.xml` | RSS feed of new comics from every series, with each comic's thumbnail or first page |
 | `/<series>/feed.xml` | RSS feed of one series |
@@ -37,7 +37,8 @@ The feeds come from [`emdash-feeds`](https://github.com/matterandmotion/emdash-p
 | `/sitemap.xml` | Canonical URLs (replaces EmDash's default sitemap) |
 | `/early` | What supporters can read now. Signed-out visitors get a sign-in link; readers without the tier see how many comics are waiting, not which |
 | `/early/<series>/<slug>` | A comic in early access, for readers who hold its tier. Others see when it comes out and a sign-in or support link, never its title or pages. After release it redirects to `/<series>/<slug>` |
-| `/sign-in`, `/account`, `/sign-out`, `/account/delete` | Reader accounts (`emdash-readers`), in the site's layout (`src/layouts/Reader.astro`) |
+| `/account` | The reader's account (`src/pages/account.astro`, built on `emdash-readers`' `AccountShell`): where they left off in each series, their bookmarks, the series they follow, "Your data" (export and delete) and sign-out |
+| `/sign-in`, `/sign-out`, `/account/export`, `/account/delete` | Reader accounts (`emdash-readers`), in the site's layout (`src/layouts/Reader.astro`) |
 | `/posts`, `/pages/<slug>`, `/rss.xml`, `/search` | News, pages, the news feed and search, from EmDash's blog template |
 
 Every page advertises the comic and news feeds; series and comic pages add their series' feed.
@@ -54,6 +55,8 @@ A comic gets early access when it's **scheduled** and its series has **Early acc
 
 **The reader guard.** Readers are EmDash users, and EmDash lets every user list the media library, images of unreleased comics included. `src/middleware.ts` calls `readerGuard()`, which keeps reader accounts out of the media API, MCP and the admin (pages still show published images). `pnpm doctor` fails if it's missing.
 
+**Bookmarks and "continue reading".** Comic pages have **Bookmark** and **Follow series** buttons, series pages a **Follow series** button and a "Continue reading" line, and the home page a "Continue reading" list of the series the reader is part-way through. Opening a comic's page records it as the place to continue that series from. These pages are cached and the same for everyone, so the buttons start unpressed and `src/scripts/reading.ts` loads the reader's state in the browser (`emdash-bookmarks`' browser script). Signed-out visitors' bookmarks, follows and places are kept in their browser and move to their account the first time they load a page signed in. `/account` lists them from the server, with buttons to remove them. Following a series keeps it in that list; email updates are `/subscribe`'s.
+
 **Caching.** Public pages are cached (in memory on Node, Cloudflare's cache on Workers) for a few minutes; EmDash clears them when their content changes. Each one says so by calling `cachePublic()` from `src/lib/cache.ts`. Pages that differ per reader (`/early`, the reader pages, `/subscribe`) send `Cache-Control: private, no-store` and never call it: the cache keeps one copy per address for everyone, and only anonymous visits are stored. A cached page is the anonymous one, so signed-in readers see it too: keep personal touches off cached pages, or load them in the browser.
 
 ## Email updates
@@ -68,6 +71,25 @@ Either way, set `EMDASH_ENCRYPTION_KEY` first (a Worker secret on Cloudflare) if
 Until one is set up, the form answers that email updates aren't set up yet.
 
 **On Cloudflare, redeploy after saving the site's email settings.** Each running copy of the site reads which email provider to use when it starts, and saving the settings only updates the copy that handled the save, so until the others restart some requests still find no email set up. A redeploy restarts them all. Comics are sent by a task that runs every minute: on Cloudflare that's the cron trigger in `wrangler.jsonc`. The plugin's README covers bounces and its other settings.
+
+## Supporter emails
+
+When a comic opens to supporters early, `emdash-notify` emails the readers who hold its tier, once each: its title and a link to `/early/<series>/<slug>`, nothing of the comic itself. `supporterEmails({ earlyPath: "/early/{series}/{slug}" })` in `astro.config.mjs` adds the task (plugin `mm-supporter-emails`), which runs on EmDash's own cron every five minutes, on Node and on Cloudflare alike. It needs:
+
+- **the site's address**, for the links (below). `pnpm doctor` warns without it;
+- **sending set up** as for email updates (above);
+- `emdash-payments`' **Supporter emails** setting on (the default). Readers opt out from the link in each email, which leaves their email updates alone.
+
+The first run only notes the time, so turning this on never emails about comics that opened before.
+
+## Your site's address
+
+Set `EMDASH_SITE_URL` to the site's address (for example `https://mycomic.example`). Links in emails use it. Without it, or the Site URL below, they use the address the site was set up at, if EmDash recorded one, and supporter emails aren't sent at all when there's none.
+
+- **Cloudflare:** in `wrangler.jsonc`'s `vars` (there's a commented line to fill in). EmDash also needs it when the site is built, or images aren't resized; `astro.config.mjs` reads it from there (see "Builds").
+- **Node:** in the server's environment when it starts, for example `EMDASH_SITE_URL=https://mycomic.example node ./dist/server/entry.mjs`. EmDash reads it at run time, so one build works at any address.
+
+The admin's **Settings → General → Site URL** works too, when `EMDASH_SITE_URL` isn't set.
 
 ## Old links
 
@@ -88,7 +110,7 @@ With the site running, `pnpm doctor` checks it's set up the way the kit expects 
 
 ## Tests
 
-- `pnpm smoke` (at the repo root) builds the site for Node and checks it on a fresh database, including early access for anonymous visitors, the reader guard with a reader's token, and which pages the route cache keeps.
+- `pnpm smoke` (at the repo root) builds the site for Node and checks it on a fresh database, including early access for anonymous visitors, the reader guard with a reader's token, which pages the route cache keeps, the bookmark buttons' markup, and the account page signed in: its lists, export, deletion and sign-out.
 - `pnpm leaks` (at the repo root, after `pnpm smoke`) runs the leak suite on that build: anonymous visitors, readers and supporters, with sessions and bearer tokens, must never see unpublished comics, posts or their images through any page, feed, sitemap, search, API, MCP or the route cache, while supporters read early access. See [`e2e/README.md`](../../e2e/README.md).
 - `node e2e/early-access.mjs --start` (at the repo root) runs the dev server and goes through a reader's sign-up by email, the reader guard, early access refused and then granted, and the redirect at release.
 

@@ -33,7 +33,7 @@ const { series } = await getSeries(comic.series);
 >
 	<main>
 		<SeriesNav current={comic.series} />
-		<ComicView comic={comic} series={series}>
+		<ComicView comic={comic} series={series} trackProgress>
 			<Discussion collection="comics" id={comic.id} />
 		</ComicView>
 	</main>
