@@ -368,6 +368,7 @@ emdash-webcomic-kit/
 ├─ templates/
 │  └─ webcomic/           starter template (seed, pages, middleware, config)
 ├─ examples/demo-comic/   CC0 sample comic for tests and the demo site
+├─ tools/astro-check/     astro check for every .astro file, with its own TypeScript 6 (not published)
 ├─ e2e/                   leak suite and early-access script against the template (Node scripts)
 ├─ docs/                  architecture.md, guides
 ├─ .changeset/
@@ -377,6 +378,7 @@ emdash-webcomic-kit/
 **Tooling.** The same as `emdash-plugins`:
 - pnpm, TypeScript (strict), Node ≥ 22.16;
 - `tsc` for builds (both packages here are native or Node code, so there is no plugin-cli bundle);
+- `astro check` (`@astrojs/check` in `tools/astro-check`, run by `pnpm typecheck`) for the template and the comics components, with TypeScript 6 installed for that check alone, because Astro's language server can't use TypeScript 7 yet. It builds `emdash-comics` first, since the template's config imports it;
 - vitest for tests, plus Node scripts against the template (`scripts/smoke*.mjs`, `e2e/`);
 - changesets for releases (`.github/workflows/release.yml`: a "Version packages" pull request, then trusted publishing with provenance).
 
@@ -389,7 +391,7 @@ emdash-webcomic-kit/
   **After a package is published:** take it off `PACKAGES` in the script, run it again (which deletes the tarball and rewrites `sources.json`), point the template's dependency (and the CLI's dev dependency, for `emdash-releases`) at the npm version, and run `pnpm install`. For `emdash-releases`, the CLI can then depend on it and import `releaseProfile()`, as it does `serialProfile()`, and drop `src/releases.ts`. When the list is empty, delete the script, the `vendor:plugins` script and `vendor/`, then merge `phase2` into `main`.
 
 **CI** (`.github/workflows/ci.yml`, on pushes to `main` and on pull requests; the `phase2` branch gets CI only through a pull request)
-1. Lint, typecheck and unit tests.
+1. Lint, typecheck (`astro check` included) and unit tests.
 2. The template's **smoke test** on its Node build, with every plugin in-process (`pnpm smoke`).
 3. The template **leak suite**, the same checks as in `emdash-plugins`, against the same build (`pnpm leaks`).
 
