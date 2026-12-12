@@ -1,7 +1,25 @@
 ---
 // Reader comments and the comment form, from EmDash's own comment components.
 // The section hides itself when comments are off for the collection.
+//
+// Pages with comments are cached and the same for everyone, so who is
+// signed in is only known in the browser. The script below:
+// - fills in a signed-in reader's name and email (the cached form is the
+//   anonymous one, with name and email fields). EmDash posts a signed-in
+//   reader's comment under their account's name, so a reader without one
+//   gets emdash-readers' prompt to choose a display name instead of the form
+//   (a page rendered for them, uncached, shows the prompt from the server);
+// - when only supporters may comment here (emdash-payments' supporter-only
+//   comments; src/lib/comments.ts), shows the form to supporters and staff,
+//   a "become a supporter" link to other readers and a sign-in link to
+//   visitors. The plugin refuses everyone else's comments on the server.
+import { routeBase } from "@matterandmotion/emdash-payments/astro/ui";
+import { getReader, needsDisplayName } from "@matterandmotion/emdash-readers/astro";
+import DisplayNamePrompt from "@matterandmotion/emdash-readers/components/DisplayNamePrompt.astro";
 import { CommentForm, Comments } from "emdash/ui/comments";
+import { commentRule } from "../lib/comments";
+import { SUPPORT_PATH, signInPath } from "../lib/early";
+import { PAYMENTS_PLUGIN_ID } from "../lib/support";
 
 interface Props {
 	collection: string;
@@ -10,12 +28,43 @@ interface Props {
 }
 
 const { collection, id } = Astro.props;
+const rule = await commentRule(Astro, collection);
+// Only on a page rendered for a signed-in reader, which is never cached.
+const askName = needsDisplayName(getReader(Astro));
+// Back to the comments once the name is saved.
+const here = `${Astro.url.pathname}#comments`;
 ---
 
-<section class="discussion" id="comments" aria-labelledby="comments-title">
+<section
+	class="discussion"
+	id="comments"
+	aria-labelledby="comments-title"
+	data-discussion
+	data-supporters-only={rule.supportersOnly ? "true" : undefined}
+	data-min-rank={rule.supportersOnly ? String(rule.minRank) : undefined}
+	data-payments={routeBase(PAYMENTS_PLUGIN_ID)}
+	data-state={rule.supportersOnly ? "checking" : "open"}
+>
 	<h2 id="comments-title" class="eyebrow">Discussion</h2>
 	<Comments collection={collection} contentId={id} threaded />
-	<CommentForm collection={collection} contentId={id} />
+	{
+		rule.supportersOnly && (
+			<div class="discussion__rule" data-discussion-rule>
+				<p>{`Comments here are for supporters${rule.tier ? ` (${rule.tier.name} or higher)` : ""}.`}</p>
+				<p class="discussion__actions" data-discussion-actions>
+					<a class="btn btn--sm" href={SUPPORT_PATH} data-discussion-support>
+						Become a supporter
+					</a>
+					<a class="btn btn--ghost btn--sm" href={signInPath(Astro.url.pathname)} data-discussion-sign-in>
+						Sign in
+					</a>
+				</p>
+			</div>
+		)
+	}
+	<div class="discussion__form" data-discussion-form data-return={here} hidden={rule.supportersOnly}>
+		{askName ? <DisplayNamePrompt next={here} /> : <CommentForm collection={collection} contentId={id} />}
+	</div>
 </section>
 
 <style>
@@ -27,6 +76,42 @@ const { collection, id } = Astro.props;
 	}
 
 	:global(.discussion:not(:has(.ec-comments, .ec-comment-form))) {
+		display: none;
+	}
+
+	/* EmDash's form styles its fields as grid and flex; the script hides some. */
+	.discussion :global([hidden]) {
+		display: none !important;
+	}
+
+	/* emdash-readers' "set a display name" line, in the form's place. */
+	.discussion :global([data-readers="display-name-prompt"]) {
+		margin-block-start: var(--spacing-8);
+		padding: clamp(1rem, 0.5rem + 2vw, 1.5rem);
+		border-radius: var(--radius-xl);
+		background: var(--color-surface);
+		box-shadow: var(--shadow-card);
+		color: var(--color-text-secondary);
+	}
+
+	.discussion__rule {
+		display: grid;
+		gap: var(--spacing-3);
+		margin-block-start: var(--spacing-8);
+		padding: clamp(1rem, 0.5rem + 2vw, 1.5rem);
+		border-radius: var(--radius-xl);
+		background: var(--color-surface);
+		box-shadow: var(--shadow-card);
+		color: var(--color-text-secondary);
+	}
+
+	.discussion__actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--spacing-2);
+	}
+
+	.discussion[data-state="form"] .discussion__actions {
 		display: none;
 	}
 
@@ -171,3 +256,106 @@ const { collection, id } = Astro.props;
 		outline-offset: 2px;
 	}
 </style>
+
+<script>
+	import { callRoute } from "@matterandmotion/emdash-payments/astro/ui";
+	import {
+		displayNameUrl,
+		fetchSignedInUser,
+		needsDisplayName,
+		type SignedInUser,
+	} from "@matterandmotion/emdash-readers/browser";
+	import { startBookmarks } from "../scripts/reading";
+
+	/** Contributors and up may always comment (emdash-payments lets staff through). */
+	const STAFF = 20;
+
+	/** The signed-in user, or null (signed out, or the check failed). */
+	async function whoAmI(): Promise<SignedInUser | null> {
+		// The bookmark buttons already asked whether anyone is signed in, so
+		// visitors who aren't cost no extra request.
+		const { signedIn } = await startBookmarks();
+		return signedIn === false ? null : fetchSignedInUser();
+	}
+
+	/**
+	 * The rank of the reader's best tier (emdash-payments' `access/me`), 0
+	 * without one, as the comment rule's `minRank` counts; null when it can't tell.
+	 */
+	async function bestRank(endpoint: string): Promise<number | null> {
+		const answer = await callRoute(endpoint, "access/me");
+		const tiers = answer.tiers;
+		if (!Array.isArray(tiers)) return null;
+		return tiers.reduce<number>((best, tier: { rank?: unknown } | null) => {
+			const rank = tier?.rank;
+			return typeof rank === "number" && rank > best ? rank : best;
+		}, 0);
+	}
+
+	/**
+	 * The cached form is the anonymous one: put the reader's name and email
+	 * in, and show who is commenting instead (EmDash uses the account's name
+	 * and email for signed-in commenters anyway).
+	 */
+	function fillIn(form: HTMLFormElement, user: SignedInUser & { name: string }) {
+		const fields = form.querySelector<HTMLElement>(".ec-comment-form-fields");
+		const name = form.querySelector<HTMLInputElement>('input[name="authorName"]');
+		const email = form.querySelector<HTMLInputElement>('input[name="authorEmail"]');
+		if (!fields || !name || !email) return;
+		name.value = user.name;
+		email.value = user.email;
+		fields.hidden = true;
+		const info = document.createElement("div");
+		info.className = "ec-comment-user-info";
+		const who = document.createElement("span");
+		who.className = "ec-comment-user-name";
+		who.textContent = user.name;
+		const address = document.createElement("span");
+		address.className = "ec-comment-user-email";
+		address.textContent = user.email;
+		info.append(who, address);
+		fields.before(info);
+	}
+
+	/** emdash-readers' prompt (as DisplayNamePrompt renders it), in the form's place. */
+	function askForName(form: HTMLFormElement, back: string) {
+		const prompt = document.createElement("p");
+		prompt.className = "readers-notice";
+		prompt.dataset.readers = "display-name-prompt";
+		const link = document.createElement("a");
+		link.href = displayNameUrl(back);
+		link.textContent = "Choose a display name";
+		prompt.append("Set a display name to comment. ", link);
+		form.hidden = true;
+		form.after(prompt);
+	}
+
+	for (const section of document.querySelectorAll<HTMLElement>("[data-discussion]")) {
+		const wrapper = section.querySelector<HTMLElement>("[data-discussion-form]");
+		const form = section.querySelector<HTMLFormElement>("form[data-ec-comment-form]");
+		// No form and no prompt: comments are off here.
+		if (!wrapper || (!form && !wrapper.querySelector('[data-readers="display-name-prompt"]')))
+			continue;
+		const signIn = section.querySelector<HTMLElement>("[data-discussion-sign-in]");
+		const show = (state: "form" | "sign-in" | "support") => {
+			section.dataset.state = state;
+			wrapper.hidden = state !== "form";
+			if (signIn) signIn.hidden = state !== "sign-in";
+		};
+		void (async () => {
+			const user = await whoAmI();
+			if (user && form) {
+				if (needsDisplayName(user)) askForName(form, wrapper.dataset.return ?? location.pathname);
+				else fillIn(form, user as SignedInUser & { name: string });
+			}
+			if (section.dataset.supportersOnly !== "true") return;
+			if (!user) return show("sign-in");
+			if (user.role >= STAFF) return show("form");
+			const rank = await bestRank(section.dataset.payments ?? "");
+			// 1 for any tier, a tier's rank, or Infinity (a tier that doesn't exist: staff only).
+			const needed = Number(section.dataset.minRank ?? "1");
+			// Unknown: show the form; the server decides.
+			show(rank === null || rank >= needed ? "form" : "support");
+		})();
+	}
+</script>

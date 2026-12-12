@@ -1,0 +1,137 @@
+---
+// What supporters can read now: comics in early access and supporter-only
+// comics (emdash-releases), for the signed-in reader. Each one is checked
+// with emdash-payments' tierCheck(), one access check per tier. Readers who
+// can't open them see how many there are, never their titles; signed-out
+// visitors see neither (D20). Personal, so never cached.
+import { tierCheck } from "@matterandmotion/emdash-payments/astro";
+import { listEarlyAccess } from "@matterandmotion/emdash-releases/astro";
+import LocalTimes from "../../components/LocalTimes.astro";
+import Base from "../../layouts/Base.astro";
+import { noStore } from "../../lib/cache";
+import { getSeriesList } from "../../lib/comics";
+import { earlyPath, signInPath, SUPPORT_PATH } from "../../lib/early";
+import { utcTime } from "../../lib/time";
+
+noStore(Astro);
+
+const signedIn = Boolean(Astro.locals.user);
+// listEarlyAccess() runs the access check on each comic and gives a title
+// and slug only for the ones it allows (`open`); the rest are `locked`.
+const items = signedIn
+	? (
+			await listEarlyAccess(Astro, { collection: "comics", limit: 50, canRead: tierCheck(Astro) })
+		).filter((item) => item.series)
+	: [];
+const open = items.filter((item) => item.state === "open").filter((item) => item.slug);
+const locked = items.filter((item) => item.state === "locked").length;
+const { series } = signedIn ? await getSeriesList() : { series: [] };
+const seriesTitles = new Map(series.map((item) => [item.slug, item.title]));
+---
+
+<Base title="Early access" description="New comics for supporters, before everyone else" robots="noindex">
+	<div class="frame">
+		<div class="early-index" data-testid="early-index" data-signed-in={String(signedIn)}>
+			<header class="early-index__intro">
+				<p class="eyebrow">Supporters</p>
+				<h1>Early access</h1>
+				<p class="early-index__lead">
+					Supporters read new comics before everyone else, and a few comics that are only for them.
+				</p>
+			</header>
+			{
+				!signedIn && (
+					<p class="early-index__actions" data-testid="early-index-sign-in">
+						<a class="btn" href={signInPath("/early")}>
+							Sign in
+						</a>
+						<a class="btn btn--ghost" href={SUPPORT_PATH}>
+							Become a supporter
+						</a>
+					</p>
+				)
+			}
+			{
+				signedIn && open.length > 0 && (
+					<ul class="early-index__list" data-testid="early-index-list">
+						{open.map((item) => (
+							<li>
+								<a href={earlyPath(item.series ?? "", item.slug ?? "")}>{item.title ?? item.slug}</a>
+								<span class="early-index__meta">
+									{seriesTitles.get(item.series ?? "") ?? item.series}
+									{" · "}
+									{item.kind === "members" ? (
+										"supporters only"
+									) : (
+										<>
+											public on{" "}
+											<time datetime={item.releaseAt ?? ""} data-local-time>
+												{utcTime(item.releaseAt)}
+											</time>
+										</>
+									)}
+								</span>
+							</li>
+						))}
+					</ul>
+				)
+			}
+			{
+				signedIn && locked > 0 && (
+					<p class="early-index__locked" data-testid="early-index-locked">
+						{locked === 1 ? "One comic is" : `${locked} comics are`} in early access for supporters.{" "}
+						<a href={SUPPORT_PATH}>Become a supporter</a> to read {locked === 1 ? "it" : "them"} now.
+					</p>
+				)
+			}
+			{
+				signedIn && items.length === 0 && (
+					<p class="early-index__empty" data-testid="early-index-empty">
+						Nothing is in early access right now.
+					</p>
+				)
+			}
+		</div>
+	</div>
+	<LocalTimes />
+</Base>
+
+<style>
+	.early-index {
+		display: grid;
+		gap: var(--spacing-6);
+		padding-block: var(--spacing-10) var(--spacing-16);
+		max-width: 48rem;
+	}
+
+	.early-index__intro {
+		display: grid;
+		gap: var(--spacing-3);
+	}
+
+	.early-index__lead {
+		color: var(--color-text-secondary);
+	}
+
+	.early-index__actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--spacing-3);
+	}
+
+	.early-index__list {
+		display: grid;
+		gap: var(--spacing-3);
+		list-style: none;
+	}
+
+	.early-index__list li {
+		display: grid;
+		gap: 2px;
+	}
+
+	.early-index__meta {
+		color: var(--color-muted);
+		font-size: var(--font-size-sm);
+	}
+</style>

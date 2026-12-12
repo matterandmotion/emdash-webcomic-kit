@@ -1,0 +1,255 @@
+---
+// /support: become a supporter (emdash-payments). The tiers, tips, products
+// and supporter wall come from the plugin in-process, even for visitors who
+// aren't signed in. Each tier gets a SupportButton (Stripe Checkout, monthly
+// or yearly when the tier has both prices; the billing portal for readers who
+// already pay through Stripe); TipJar takes one-off tips. The page shows the
+// reader's own tiers, so it is personal: `private, no-store`, never cached.
+//
+// Payments' default paths match this site: checkout comes back to
+// /account?support=thanks, and a cancelled checkout to /support.
+//
+// Guest checkout follows payments' settings. When payments needs a Turnstile
+// token for guests, the buttons show Cloudflare's widget with the site key
+// from src/lib/support.ts; without one they send visitors to sign in instead.
+// The links to the creator's Patreon and Ko-fi pages are payments' settings
+// too (`patreonPageUrl`, `kofiPageUrl`).
+import {
+	getAccess,
+	getCheckoutOptions,
+	getMyAccess,
+	getSupporterWall,
+	getTiers,
+} from "@matterandmotion/emdash-payments/astro";
+import { pageLinks } from "@matterandmotion/emdash-payments/astro/ui";
+import BuyButton from "@matterandmotion/emdash-payments/components/BuyButton.astro";
+import SupportButton from "@matterandmotion/emdash-payments/components/SupportButton.astro";
+import SupportLinks from "@matterandmotion/emdash-payments/components/SupportLinks.astro";
+import TipJar from "@matterandmotion/emdash-payments/components/TipJar.astro";
+import Base from "../layouts/Base.astro";
+import { noStore } from "../lib/cache";
+import { SIGN_IN_PATH, signInPath } from "../lib/early";
+import { TURNSTILE_SITE_KEY } from "../lib/support";
+
+noStore(Astro);
+const [tiers, access, options, wall] = await Promise.all([
+	getTiers(Astro),
+	getAccess(Astro),
+	getCheckoutOptions(Astro),
+	getSupporterWall(Astro, { limit: 12 }),
+]);
+// Readers who pay through Stripe manage their tier in the billing portal;
+// readers who hold it some other way (Patreon, Ko-fi, by hand) get no button.
+const me = access.signedIn && access.tiers.length > 0 ? await getMyAccess(Astro) : null;
+const guest = options?.guest;
+const stripe = Boolean(options?.stripe);
+const products = stripe ? (options?.products ?? []) : [];
+const elsewhere = pageLinks(options?.links).length > 0;
+const turnstileSiteKey = TURNSTILE_SITE_KEY || undefined;
+---
+
+<Base title="Support" description="Support the comic and read new pages early">
+	<div class="frame support" data-testid="support" data-signed-in={String(access.signedIn)}>
+		<header class="support__intro">
+			<p class="eyebrow">Support</p>
+			<h1>Support the comic</h1>
+			<p class="support__lead">
+				Supporters keep the comic going. They read new comics before everyone else, and a few
+				that are only for them, at <a href="/early">Early access</a>.
+			</p>
+			{
+				!access.signedIn && (
+					<p class="support__sign-in" data-testid="support-sign-in">
+						Already a supporter? <a href={signInPath("/support")}>Sign in</a> to read early.
+					</p>
+				)
+			}
+		</header>
+
+		<section class="support__section" aria-labelledby="tiers-title">
+			<h2 id="tiers-title">Become a supporter</h2>
+			{
+				tiers.length === 0 ? (
+					<p class="support__muted" data-testid="support-no-tiers">
+						Supporter tiers aren't set up yet.
+					</p>
+				) : (
+					<ul class="support__tiers" data-testid="support-tiers">
+						{tiers.map((tier) => {
+							const yours = access.tiers.includes(tier.slug);
+							return (
+								<li class="support__tier" data-tier={tier.slug}>
+									<h3>
+										{tier.name}
+										{yours && (
+											<span class="support__badge" data-testid="support-yours">
+												Yours
+											</span>
+										)}
+									</h3>
+									{tier.description && <p class="support__muted">{tier.description}</p>}
+									{yours && !me?.canManage ? (
+										<p data-testid="support-held">
+											You're a supporter at this tier. See <a href="/account">your membership</a>.
+										</p>
+									) : (
+										<SupportButton
+											tier={tier}
+											signedIn={access.signedIn}
+											manage={yours}
+											guest={guest}
+											turnstileSiteKey={turnstileSiteKey}
+											signInPath={SIGN_IN_PATH}
+										/>
+									)}
+								</li>
+							);
+						})}
+					</ul>
+				)
+			}
+			{
+				elsewhere && (
+					<div class="support__elsewhere" data-testid="support-elsewhere">
+						<p class="support__muted">
+							Or support the comic elsewhere. If you pay there with another email address, add it
+							on <a href="/account">your account page</a> so it counts here.
+						</p>
+						<SupportLinks links={options?.links} />
+					</div>
+				)
+			}
+		</section>
+
+		{
+			stripe && (
+				<section class="support__section" aria-labelledby="tips-title" data-testid="support-tips">
+					<h2 id="tips-title">Leave a tip</h2>
+					<TipJar
+						options={options}
+						signedIn={access.signedIn}
+						turnstileSiteKey={turnstileSiteKey}
+						signInPath={SIGN_IN_PATH}
+					/>
+				</section>
+			)
+		}
+
+		{
+			products.length > 0 && (
+				<section class="support__section" aria-labelledby="products-title" data-testid="support-products">
+					<h2 id="products-title">Buy something</h2>
+					<ul class="support__tiers">
+						{products.map((product) => (
+							<li class="support__tier">
+								<h3>{product.name}</h3>
+								{product.description && <p class="support__muted">{product.description}</p>}
+								<BuyButton
+									product={product}
+									signedIn={access.signedIn}
+									guest={guest}
+									turnstileSiteKey={turnstileSiteKey}
+									signInPath={SIGN_IN_PATH}
+								/>
+							</li>
+						))}
+					</ul>
+				</section>
+			)
+		}
+
+		{
+			wall.length > 0 && (
+				<section class="support__section" aria-labelledby="wall-title" data-testid="support-wall">
+					<h2 id="wall-title">Thank you</h2>
+					<ul class="support__wall">
+						{wall.map((entry) => (
+							<li>
+								<strong>{entry.name}</strong>
+								{entry.message && <p>{entry.message}</p>}
+							</li>
+						))}
+					</ul>
+				</section>
+			)
+		}
+	</div>
+</Base>
+
+<style>
+	.support {
+		display: grid;
+		gap: var(--spacing-12);
+		max-width: 48rem;
+		padding-block: var(--spacing-10) var(--spacing-16);
+	}
+
+	.support__intro,
+	.support__section {
+		display: grid;
+		gap: var(--spacing-4);
+	}
+
+	.support__lead {
+		color: var(--color-text-secondary);
+	}
+
+	.support__muted {
+		color: var(--color-muted);
+	}
+
+	.support__section h2 {
+		font-size: var(--font-size-2xl);
+	}
+
+	.support__tiers {
+		display: grid;
+		gap: var(--spacing-4);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.support__tier {
+		display: grid;
+		gap: var(--spacing-3);
+		padding: clamp(1rem, 0.5rem + 2vw, 1.5rem);
+		border-radius: var(--radius-xl);
+		background: var(--color-surface);
+		box-shadow: var(--shadow-card);
+	}
+
+	.support__tier h3 {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--spacing-2);
+		font-size: var(--font-size-xl);
+	}
+
+	.support__badge {
+		padding: 2px var(--spacing-2);
+		border-radius: var(--radius-full);
+		background: var(--color-fill);
+		color: var(--color-text-secondary);
+		font-size: var(--font-size-xs);
+		font-weight: 500;
+	}
+
+	.support__elsewhere {
+		display: grid;
+		gap: var(--spacing-3);
+	}
+
+	.support__wall {
+		display: grid;
+		gap: var(--spacing-4);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.support__wall p {
+		color: var(--color-text-secondary);
+	}
+</style>

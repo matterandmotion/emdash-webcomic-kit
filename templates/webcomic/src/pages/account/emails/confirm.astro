@@ -1,0 +1,38 @@
+---
+// Where linked-email confirmation links land (emdash-payments'
+// linkConfirmPath, /account/emails/confirm by default): a button confirms the
+// address for the signed-in reader, so mail scanners that open the link
+// confirm nothing. Signed-out readers get a sign-in link that comes back here
+// with the token. Personal, so `private, no-store` and never cached.
+import EmailConfirm from "@matterandmotion/emdash-payments/components/EmailConfirm.astro";
+import ReaderLayout from "../../../layouts/Reader.astro";
+import { noStore } from "../../../lib/cache";
+import { SIGN_IN_PATH } from "../../../lib/early";
+import { PAYMENTS_PLUGIN_ID } from "../../../lib/support";
+
+noStore(Astro);
+---
+
+<ReaderLayout title="Confirm your email address" description="Add an email address to your account.">
+	<div class="email-confirm" data-testid="email-confirm">
+		<EmailConfirm
+			signedIn={Boolean(Astro.locals.user)}
+			accountPath="/account"
+			signInPath={SIGN_IN_PATH}
+			pluginId={PAYMENTS_PLUGIN_ID}
+		/>
+	</div>
+</ReaderLayout>
+
+<style>
+	/* The reader pages' frame (src/layouts/Reader.astro sets the properties). */
+	.email-confirm {
+		max-width: var(--readers-max-width, 30rem);
+		margin-inline: auto;
+		padding: var(--readers-padding, 4rem 0);
+	}
+
+	.email-confirm :global(h1) {
+		font-size: var(--font-size-3xl);
+	}
+</style>

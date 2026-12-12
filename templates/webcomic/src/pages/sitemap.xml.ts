@@ -2,10 +2,11 @@
 // /<series>/<slug> rather than EmDash's /comic/{slug} permalinks. Defining this
 // route stops EmDash injecting its default sitemap.
 import type { APIRoute } from "astro";
-import { getEmDashCollection } from "emdash";
+import { type CacheHint, getEmDashCollection } from "emdash";
+import { cachePublic } from "../lib/cache";
 import { comicPath, seriesPath } from "../lib/comics";
 
-async function all(collection: string) {
+async function all(collection: string, hints: CacheHint[]) {
 	const items: Array<{ data: Record<string, unknown> }> = [];
 	let cursor: string | undefined;
 	do {
@@ -17,6 +18,7 @@ async function all(collection: string) {
 			} as never,
 		);
 		items.push(...(page.entries as never[]));
+		hints.push(page.cacheHint);
 		cursor = page.nextCursor ?? undefined;
 	} while (cursor);
 	return items.map((item) => item.data);
@@ -26,14 +28,17 @@ function escapeXml(text: string) {
 	return text.replace(/[<>&'"]/g, (c) => `&#${c.charCodeAt(0)};`);
 }
 
-export const GET: APIRoute = async ({ url }) => {
-	const origin = url.origin;
+export const GET: APIRoute = async (context) => {
+	const origin = context.url.origin;
+	const hints: CacheHint[] = [];
 	const [comics, series, posts, pages] = await Promise.all([
-		all("comics"),
-		all("series"),
-		all("posts"),
-		all("pages"),
+		all("comics", hints),
+		all("series", hints),
+		all("posts", hints),
+		all("pages", hints),
 	]);
+	if (context.cache?.enabled) for (const hint of hints) context.cache.set(hint);
+	cachePublic(context, "feed");
 	const paths = [
 		"/",
 		"/archive",

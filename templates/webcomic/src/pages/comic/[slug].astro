@@ -2,11 +2,16 @@
 // EmDash builds comic permalinks (admin "View" links, previews) from the
 // collection's URL pattern, /comic/{slug}. Patterns can't include the series,
 // so this redirects to the canonical /<series>/<slug>.
+//
+// It also takes a published comic's ID, which is all "continue reading" in
+// the browser knows (src/scripts/reading.ts). That redirect is temporary
+// (302): a comic's slug or series may change, its ID doesn't. Unpublished
+// comics are a 404 either way.
 import { decodeSlug } from "emdash";
 import { comicPath, getComicBySlug } from "../../lib/comics";
 
 const slug = decodeSlug(Astro.params.slug);
 const { comic } = slug ? await getComicBySlug(slug) : { comic: undefined };
 if (!comic) return Astro.rewrite("/404");
-return Astro.redirect(comicPath(comic), 301);
+return Astro.redirect(comicPath(comic), comic.slug === slug ? 301 : 302);
 ---

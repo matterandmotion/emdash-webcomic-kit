@@ -1,6 +1,7 @@
 packages:
   - packages/*
   - templates/*
+  - tools/*
 
 # workerd, esbuild and sharp ship native binaries that need their install scripts.
 allowBuilds:
@@ -14,8 +15,28 @@ minimumReleaseAgeExclude:
   - "@matterandmotion/emdash-notify@0.2.0"
   - "@matterandmotion/emdash-series@0.1.1"
   - "@matterandmotion/emdash-engagement@0.1.1"
+  - "@matterandmotion/emdash-notify@0.3.0"
+  - "@matterandmotion/emdash-releases@0.1.0"
+  - "@matterandmotion/emdash-payments@0.1.0"
+  - "@matterandmotion/emdash-readers@0.1.0"
+  - "@matterandmotion/emdash-bookmarks@0.1.0"
+
+# The template asks npm for the kit's own packages, so a copy made with
+# `create astro --template` installs on its own. Here they come from the
+# workspace instead, so the template always runs the kit's current code.
+overrides:
+  "@matterandmotion/emdash-comics": "workspace:*"
+  "@matterandmotion/emdash-webcomic-cli": "workspace:*"
 
 # Sites built from this workspace run EmDash's server bundle, which imports its
 # dependencies by bare name at runtime. A flat, npm-style layout makes those
 # resolvable from the site folder, exactly as on a user's npm-installed site.
 nodeLinker: hoisted
+
+# The napi-rs WebAssembly builds some packages list as optional fallbacks, for
+# platforms with no native build. They share @napi-rs/wasm-runtime and its
+# dependencies with @astrojs/check (tools/astro-check), and pnpm 11.9 skips a
+# package everywhere once an optional path to it is skipped (pnpm 11.18 and 11.22
+# list fixes), which would install the checker without them.
+ignoredOptionalDependencies:
+  - "*-wasm32-wasi"

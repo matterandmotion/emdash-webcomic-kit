@@ -34,7 +34,15 @@ export type Change =
 			to: string;
 			why: string;
 	  }
-	| { kind: "create-index"; name: string; sql: string; database: string };
+	| { kind: "create-index"; name: string; sql: string; database: string }
+	| {
+			kind: "create-tier";
+			slug: string;
+			name: string;
+			rank: number;
+			/** Who names the tier: series, or emdash-releases' default tier. */
+			wantedBy: string[];
+	  };
 
 export interface Conflict {
 	collection: string;
@@ -165,5 +173,7 @@ export function describeChange(change: Change): string {
 			return `Set ${change.plugin} ${change.key} from ${formatValue(change.from)} to ${formatValue(change.to)}: ${change.why}`;
 		case "create-index":
 			return `Create the navigation index ${change.name} in the ${change.database}`;
+		case "create-tier":
+			return `Create the supporter tier "${change.slug}" in emdash-payments at rank ${change.rank} (named by ${change.wantedBy.join(", ")}); add its Stripe price or Patreon tier afterwards`;
 	}
 }

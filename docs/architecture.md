@@ -1,6 +1,6 @@
 # Architecture plan
 
-**Status:** draft v0.2 · **Date:** 2026-12-01 · **Targets:** EmDash ≥ 1.6.0
+**Status:** v0.3, phase 2 built on the `phase2` branch · **Date:** 2026-12-05 · **Targets:** EmDash ≥ 1.6.0 (phase 2's reader accounts: ≥ 1.7.0)
 
 `emdash-webcomic-kit` is a complete webcomic site for [EmDash CMS](https://github.com/emdash-cms/emdash). This repo holds three things:
 - a starter template;
@@ -10,7 +10,7 @@
 Everything that isn't comic-specific comes from **[`emdash-plugins`](https://github.com/matterandmotion/emdash-plugins)**, as published npm packages. That covers series, release schedules and early access, payments, reader accounts, bookmarks, notifications, likes and views, and feeds.
 
 This document covers the webcomic layer. The shared layer is described in the [`emdash-plugins` architecture](https://github.com/matterandmotion/emdash-plugins/blob/main/docs/architecture.md):
-- platform facts (P1–P12);
+- platform facts (P1–P25, and those found in phase 2);
 - design principles;
 - the shared packages;
 - the identity and payments design.
@@ -85,6 +85,8 @@ flowchart TB
 
 **Status (phase 1, steps 1 to 3 of 3, built):** the transcript hook, both Portable Text blocks, and the reader components (`ComicReader` with stack, vertical and paged layouts and right-to-left reading, `ComicNav` with keys and swipes, `Transcript`, `ArchiveGrid`, `ChapterList`, `CastGrid`, `ContentWarnings`, `AgeGate`), with GIF pages served untransformed. The template uses them, and its smoke test checks a GIF page, next-comic links and both blocks. Step 2 is built too: the comic pages widget (multi-upload, client-side slicing of strips taller than 4000 px into equal segments, reorder, per-page alt text, hover text and transcript) and series and chapter pickers, checked in a real admin session (an 800×6000 strip became two 800×3000 pages). Step 3 is built too: the bulk upload page, with plain scheduling (no `emdash-releases` slots or early access yet; those come in phase 2). It groups files by image, file name or folder, numbers comics after the series' highest, schedules on a cadence in the site's timezone (past dates are published backdated), skips comics that exist (recognised by image fingerprints stored on each page, then by slug), and flags slugs held by trashed comics. Batches are recorded in plugin storage for 30 days, for undo to the trash and an optional delete for good from any browser; what has become of a batch's comics is read from the content. It reads the comic collection and fields from the admin manifest rather than from plugin options. Checked in a real admin session: create with two backdated and two scheduled comics, undo, delete for good, and re-create; then a re-run with titles from the series and number, which recognised the comics it had made by their images. See the [package README](../packages/comics/README.md).
 
+**Phase 2 (kit branch `phase2`):** with `emdash-releases` installed, the bulk upload page reserves the series' next release slots (`slots/reserve`, held for an hour), shows each comic's release and early-access time before anything is created, schedules each comic at its slot, and lets unused slots go (`slots/release`) on cancel and at the end of the upload. It doesn't write `early_access_at`: `emdash-releases` sets it in `content:afterSchedule` from the series' early-access days, and a value written by the page would count as an editor's, so a reschedule wouldn't recompute it. Without the plugin, it schedules as in phase 1.
+
 **Admin (React)**
 - **Comic pages widget** for the `pages` repeater:
   - multi-file drag-and-drop;
@@ -95,8 +97,7 @@ flowchart TB
 - **Series and chapter pickers** for the indexed `series` and `chapter` fields.
 - **Bulk upload page.** Turns many images into many comic entries. It:
   - reserves slots in `emdash-releases`;
-  - sets `number` and `early_access_at`;
-  - creates and schedules the entries;
+  - creates the entries and schedules them at their slots (`emdash-series` numbers them, and `emdash-releases` sets `early_access_at`);
   - supports backdating, skips duplicates, and can undo a whole batch.
 - **Portable Text blocks.** A comic embed and a character card, each with an Astro renderer.
 
@@ -124,7 +125,7 @@ flowchart TB
 - series slugs that clash with the site's own top-level pages;
 - the navigation index.
 
-The `readerGuard()` check arrives with `emdash-readers` in phase 2.
+**Phase 2 (kit branch `phase2`, built):** `doctor` fails when the project depends on `emdash-readers` and `src/middleware.ts` doesn't import and call `readerGuard()` (comments don't count), checks that the readers sign-in provider is registered (`/auth/mode`) and that the site can send email (`settings/email`), and has an "Early access" check: releases, payments and readers installed together, every tier a series' early access asks for (`early_access_tier` on a series with early-access days, or releases' `defaultTier`) exists in payments (`tiers/list`), and payments' own setup problems (`overview`; it never reads a key). `migrate` adds the pages plugins serve (`account`, `sign-in`, `sign-out` with readers; `early` with releases) to the reserved series slugs, fills releases' `seriesCollection`, and, on a site with no tiers yet, creates the missing ones through payments' `tiers/save` (no price, ranked 1, 2, … alphabetically; the creator adds a Stripe price or Patreon tier afterwards). Once payments has tiers it leaves new ones for the creator to add and rank, because a reader's best tier opens everything ranked at or below it (a new tier at rank 1 would open its comics to every existing rank-1 supporter, D36); `doctor` keeps warning about them. `doctor` also warns when `purgeTargets` lists `mm-payments` before another target ("Account deletion"), and, for a site that isn't local and doesn't answer through Cloudflare, when neither `astro.config` nor doctor's own environment sets trusted proxy headers ("Sign-in limits": a Node server then can't tell readers' networks apart); its navigation-index check notes that the index blocks deleting the fields it covers ([EmDash upgrades](emdash-upgrades.md) §2). Doctor's reads are GETs plus payments' read-only admin routes `tiers/list` and `overview` (both `POST`, as plugin routes are).
 
 **`migrate`.** Lists the changes and asks before making them (`--dry-run`, `--yes`). It never deletes, renames or retypes; a field of the wrong type is reported for a person to fix. It:
 - adds the collections, fields and taxonomies, and the indexed and searchable flags, that newer package versions need, through the schema and taxonomy REST APIs, using the toolkit's migration engine;
@@ -166,51 +167,66 @@ The `readerGuard()` check arrives with `emdash-readers` in phase 2.
 
 ### 3.3 `templates/webcomic` (starter template)
 
-**Status (phase 1):** the template installs `emdash-series`, `emdash-notify` and `emdash-engagement` (from npm) alongside `emdash-comics`, and builds its feeds with `emdash-feeds`. Built so far:
-- navigation and series listings through the `emdash-series` helpers, with cache hints;
-- structured data on comic pages (`ComicIssue` in a `ComicSeries` once `migrate` sets the profile);
-- likes and view counts;
-- comments and the comment form, shared with news posts;
-- `/feed.xml`, `/<series>/feed.xml` and the news feed;
-- the `/subscribe` pages;
-- `src/middleware.ts` for old query-string addresses, read from `src/legacy-redirects.json`, which `import` fills in.
+**Status:** phase 1 is on `main`. Phase 2 (reader accounts, early access, support and membership, supporter emails) is built on the kit branch `phase2`; its shared packages (`emdash-releases`, `emdash-payments`, `emdash-readers`, `emdash-bookmarks`, and `emdash-notify` 0.3.0 for supporter emails) are on npm, and the template installs everything from npm. The [template README](../templates/webcomic/README.md) is the setup guide for a site owner.
 
-`migrate` sets the plugins' settings (reserved series slugs from the site's own top-level pages, the `periodical-art` profile, the announced collection). Checked against a local dev site: `doctor`, `migrate` and `doctor` again came back clean; a series named `subscribe` was refused on publish; a WordPress import's `/?p=` and `/?comic=` addresses redirected; and imported comments showed on the comic page. Not built yet: the home layouts, early access, supporter pages and feeds, cast and tag pages, `robots.txt`, and the route-cache rules.
+**Plugins.** `astro.config.mjs` installs every plugin in-process (D6): `emdash-comics`, `emdash-series`, `emdash-notify` (plus its `supporterEmails()` task plugin), `emdash-engagement`, `emdash-releases`, `emdash-payments`, `emdash-bookmarks` and `emdash-readers`, whose `readers({ layout: "./src/layouts/Reader.astro", purgeTargets: ["mm-bookmarks", "mm-notify", "mm-payments"] })` gives the settings plugin, the sign-in provider and the integration. Payments goes last in `purgeTargets`: deletion stops at the first target that fails, and payments' purge cancels Stripe subscriptions, which can't be undone. Payments is installed with no keys; the creator adds them in the admin. Feeds are built with the `emdash-feeds` library.
 
-**Seed.** The seed merges the **serial** and **release** profiles from `emdash-plugins` with the **comic extension** below and the site's own fields. It includes a `posts` collection for news.
+**`src/middleware.ts`.** `sequence(readerGuard(), legacy redirects)`:
+- `readerGuard()` from `emdash-readers` keeps reader accounts out of the media API, MCP and the admin. `doctor` fails without it; the smoke test checks it with a reader's bearer token and the e2e script with a reader's session.
+- Legacy redirects that core can't handle, such as WordPress `?comic=` and `?p=` query URLs, read from `src/legacy-redirects.json`, which `import` fills in.
+
+**Seed.** The seed merges the **serial** and **release** profiles from `emdash-plugins` with the **comic extension** (§4) and the site's own fields, and includes a `posts` collection for news. The demo's series The Lighthouse has a release schedule and asks for seven days of early access at the `supporter` tier. Tiers live in payments' storage, which a seed can't write, so a fresh site gets its first tiers from `migrate` (§3.2) and their Stripe price or Patreon tier from the creator.
 
 **Pages**
-- Home, with layouts: latest page, latest page plus news, or a series grid.
-- `/[series]/[slug]` for published comics, and `/early/[series]/[slug]` for early access (always `no-store`) (D18).
-  - Series slugs can't take top-level route names (`early`, `feed.xml`, `account`, `sign-in`, `support`, `search`, `archive`, `cast`, `_emdash`, …). The template passes this reserved list to `emdash-series`.
-  - A comic URL with the wrong series in it redirects to the correct one.
-  - EmDash collection URL patterns only support `{slug}`, `{id}` and date tokens, not custom fields. So the `comics` collection's pattern is `/comic/{slug}`, and `/comic/<slug>` redirects (301) to the canonical `/<series>/<slug>`. Admin "View" links and previews still work through the redirect. The template's own `/sitemap.xml` lists the canonical URLs and replaces EmDash's default sitemap. (Phase 0.)
-- A supporters-only early-access page, gated like `/early/*`.
-- Archives: thumbnails, list, calendar and by chapter. Public listings show **no early-access teasers** (D20).
-- Series, chapter, cast, character and tag pages.
-- Search: a template endpoint over published content, including `transcript_text`.
-- Support (tiers, tips) and account pages.
+
+| Path | As built |
+|---|---|
+| `/` | The latest comic, the series list, recent news and a "Continue reading" list. One layout; the layout choices below aren't built. |
+| `/<series>`, `/<series>/<slug>` | Series and comic pages (D18): navigation through the `emdash-series` helpers, structured data (`ComicIssue` in a `ComicSeries` once `migrate` sets the profile), likes and views, comments, bookmark and follow buttons, and on series pages the release status from `getReleaseStatus()` (schedule, hiatus banner or a countdown, localised in the browser by `LocalTimes.astro`) with a link to `/early` when the series has early-access days. A comic under the wrong series redirects to the right one. |
+| `/comic/<slug>` | 301 to `/<series>/<slug>`. EmDash's URL patterns only support `{slug}`, `{id}` and date tokens, so the `comics` collection's pattern is `/comic/{slug}`, and admin "View" links and previews work through the redirect. A published comic's ID works too (302), for "continue reading" links, which only know the ID. |
+| `/early`, `/early/<series>/<slug>` | Early access (§5.2): always `private, no-store`, `noindex`. |
+| `/archive` | Every series and comic. Public listings show **no early-access teasers** (D20). Calendar and per-chapter archives aren't built. |
+| `/support` | Tiers with payments' `SupportButton` (monthly or yearly; Stripe's billing portal for a reader paying through Stripe; nothing to buy for a tier held through Patreon, Ko-fi or by hand), `TipJar` and `BuyButton` once Stripe is set up, `SupportLinks` to the creator's Patreon and Ko-fi pages (payments' `patreonPageUrl` and `kofiPageUrl` settings), and the supporter wall. Guest checkout follows payments' settings: the buttons show the Turnstile widget with `TURNSTILE_SITE_KEY` from `src/lib/support.ts`, and ask visitors to sign in when payments needs Turnstile and the template has no site key. `private, no-store`; the footer links to it. |
+| `/account` | The template's own page on readers' `AccountShell` (the readers integration then skips its own): continue reading, bookmarks (paged, with remove buttons) and follows from `emdash-bookmarks`' server helpers; payments' `Memberships`, `LinkedEmails` and `PrivateFeed` (supporters only; others see what it's for); the display name; "Your data" (export and deletion) and sign-out. It thanks the reader on payments' return address (`?support=thanks`). `private, no-store`; anonymous visitors get a 303 to `/sign-in?next=%2Faccount`. |
+| `/account/emails/confirm` | Payments' `EmailConfirm` in the reader layout. |
+| `/sign-in`, `/sign-out`, `/account/name`, `/account/export`, `/account/delete`, `/account/deleted` | Injected by `emdash-readers`, rendered in `src/layouts/Reader.astro` (noindex), styled through the `--readers-*` properties from the design tokens. |
+| `/subscribe`, `/subscribe/confirm`, `/subscribe/manage` | Email updates (`emdash-notify`). |
+| `/posts`, `/pages/<slug>`, `/category/<slug>`, `/tag/<slug>`, `/search` | News, pages and search, from EmDash's blog template. |
+| Not built yet | Home layout choices (latest page plus news, a series grid), cast, character and comic-tag pages, `robots.txt` with an AI-crawler policy, admin white-labelling. |
+
+Series slugs can't take top-level route names (`early`, `feed.xml`, `account`, `sign-in`, `support`, `archive`, `_emdash`, …): `migrate` writes the site's own top-level paths and the pages plugins add to `emdash-series`' reserved slugs, and the plugin refuses to publish a series that uses one.
 
 **Endpoints**
-- `/feed.xml` and `/[series]/feed.xml`, built with `emdash-feeds`.
-- Private supporter feeds.
-- `robots.txt` with an AI-crawler policy.
-- The sitemap, with canonical URLs. It pages through comics in large chunks, or switches to a sitemap index for big archives: one 5,000-comic sitemap took 200–379 ms CPU on Workers (V8).
+- `/feed.xml`, `/<series>/feed.xml` and the news feed `/rss.xml`, built with `emdash-feeds`.
+- `/feed/supporters.xml?token=…`, a supporter's private feed: `verifyFeedToken()` (checked live), then `listEarlyAccess(…, { canRead: access.canRead })`'s `open` entries as RSS items linking to `/early/<series>/<slug>`, dated by when they opened to supporters (`openAt`). `private, no-store`, `noindex`, no referrer, and the same `404` for every bad token or lapsed membership.
+- `/sitemap.xml`, with canonical URLs; it replaces EmDash's default sitemap. For big archives it should page through comics or switch to a sitemap index: one 5,000-comic sitemap took 200–379 ms CPU on Workers (V8).
 
-**`src/middleware.ts`**
-- `readerGuard()` from `emdash-readers`.
-- Legacy redirects that core can't handle, such as WordPress `?comic=` and `?p=` query URLs. These come from the import's redirect map.
+**Reading features.** Comic pages have **Bookmark** and **Follow series** buttons and record progress (scroll position); series pages a follow button and a "Continue reading" line; the home page a "Continue reading" list. The HTML is the same for everyone (buttons unpressed): `src/scripts/reading.ts` calls `emdash-bookmarks`' `initBookmarks()` once per page and reads the reader's places in the browser (`progress/get`, `progress/list`, or the browser's guest data). Guest data merges into the account on the first signed-in page load; `/account` reloads once after a merge so its lists show it.
+
+**Comments.** Comments and the comment form are shared with news posts (`Discussion.astro`). Cached pages are the anonymous render, so signed-in readers get EmDash's form with name and email fields there; the browser fills in who they comment as. A reader without a display name gets readers' prompt (a link to `/account`'s **Display name** section that comes back to `#comments`) instead of a form EmDash would refuse; a page rendered for that reader (uncached) shows the prompt from the server.
+
+**Supporter-only comments** (off by default). Payments' `supporterCommentCollections` (`comics`) turns them on, and its `comment:beforeCreate` hook is the real check. `src/lib/comments.ts` reads the rule with payments' `getCommentRule()` (the hook's own rule, nothing about the reader, so cached pages may carry it), and in the browser `Discussion.astro` shows supporters and staff the form, other readers a support link and visitors a sign-in link (`/_emdash/api/auth/me`, then payments' `access/me` ranks, through `/astro/ui`'s `callRoute`). Cached comic pages catch up with a changed setting within about five minutes.
+
+**Supporter emails.** `supporterEmails({ earlyPath: "/early/{series}/{slug}" })` from `@matterandmotion/emdash-notify/supporters`: the `mm-supporter-emails` plugin runs notify's task on EmDash's cron every five minutes, one code path on Node and Cloudflare (no Worker Cron Trigger of its own as well; notify's README says to use one or the other). The links need the site's address (`EMDASH_SITE_URL`); `doctor` warns without one. A local `wrangler dev` of the Cloudflare build ran the task from the scheduled handler (`/cdn-cgi/handler/scheduled`).
+
+**Header.** An account icon links to `/account` for everyone (signed-out visitors land on `/sign-in`), so cached pages stay right. The admin link shows only for staff (Contributor and up), since the guard keeps readers out of the admin.
+
+**Route caching.** `cache: { provider }` in `astro.config.mjs` (`memoryCache()` on Node, `cacheCloudflare()` on Workers) and no `routeRules`, because a pattern such as `/[series]` also matches `/account` and `/early` (D33). Public pages call `cachePublic(Astro, "entry" | "listing" | "feed")` from `src/lib/cache.ts` (entries 300 s + 1 h stale-while-revalidate, listings 60 s + 10 min, feeds and the sitemap 300 s + 1 h) next to the cache hints of their queries, whose tags let EmDash clear them on content changes. Personal pages send `private, no-store` and never call it.
 
 **Wiring**
 - `astro.config` has Cloudflare and Node variants and installs the shared plugins in-process (D6).
-- EmDash needs the site's address **when the site is built**: without it, it emits plain `<img>` tags with no transforms or `srcset` on Cloudflare (V3). A Worker var alone isn't enough, because the Cloudflare adapter loads `vars` after EmDash has read the address. So `astro.config` reads `EMDASH_SITE_URL` from the environment, else from the wrangler config's `vars` (with wrangler's `unstable_readConfig`, as the adapter does), and passes it to EmDash as `siteUrl`. `WRANGLER_CONFIG` picks another wrangler config, one per deployment. On Node, set `EMDASH_SITE_URL` when building. Checked on a Workers deploy: images got `srcset` and resized WebP, and GIF pages stayed untouched.
-- `readers({ purgeTargets: ["mm-payments", "mm-bookmarks", "mm-notify"] })`.
-- Admin white-labelling ("Comic Studio").
-- Route-cache rules. Listings and feeds use a short `maxAge` plus stale-while-revalidate.
+- EmDash needs the site's address **when the site is built**: without it, it emits plain `<img>` tags with no transforms or `srcset` on Cloudflare (V3). A Worker var alone isn't enough, because the Cloudflare adapter loads `vars` after EmDash has read the address. So `astro.config` reads `EMDASH_SITE_URL` from the environment, else from the wrangler config's `vars` (with wrangler's `unstable_readConfig`, as the adapter does), and passes it to EmDash as `siteUrl`. `WRANGLER_CONFIG` picks another wrangler config, one per deployment. On Node, the template passes no `siteUrl`: EmDash reads `EMDASH_SITE_URL` from the server's environment at run time, so set it when starting the server (production setup on Node refuses to run without it). Links in emails use it, supporter emails' included. Checked on a Workers deploy: images got `srcset` and resized WebP, and GIF pages stayed untouched.
+- On Node behind a proxy, `EMDASH_TRUSTED_PROXY_HEADERS` tells EmDash which header carries the visitor's address; without it every per-network limit (readers' sign-in emails, payments' guest checkouts, EmDash's comments) stops working. `doctor`'s "Sign-in limits" check warns about it.
+- The worker entry (`src/worker.ts`) exports `EmDashWorker` (P21).
 
-**Design.** Tokens, light and dark themes, accessible defaults.
+**Tests**
+- **`pnpm smoke`** builds the Node site and checks it on a fresh database. A built site has no dev bypass and no email (P24), so it writes an administrator and a reader with API tokens straight into the database and schedules a canary comic through the REST API, so EmDash's and the plugins' own code runs. It covers early access (one locked page for every address a reader can't open, the redirect after release, including crafted series segments such as `%2F` and `%5C`), the reader guard, which pages the route cache keeps (`X-Astro-Cache: HIT` the second time, or never), the bookmark buttons, the account page signed in (lists, export, deletion, sign-out), `/support` with and without a tier, the membership sections, the email confirmation page, the private feed (tokens, rotation, revocation, `404`s), supporter-only comments on and off, the display-name prompt, the product button with and without Turnstile, the Patreon and Ko-fi links, and the supporter-email task's route.
+- **`pnpm leaks`** (`e2e/leak-suite.mjs`, in CI after the smoke test) is the leak suite from `emdash-plugins` (shared `e2e/leak-probe.mjs` and `e2e/leak-lib.mjs`) on the template's Node build: comics in early access, not yet open, members-only and draft, a scheduled and a draft post, and an unpublished edit of a published comic, each with canaries. Anonymous visitors, a Subscriber and a supporter (sessions and device-flow bearer tokens) each get 0 leaks in about 390 probes; the route cache never serves a supporter's render to anonymous visitors; the supporter's own feed must answer; and comments on comics are refused to visitors and Subscribers once the supporter-only rule is on. A remote mode runs it against the Cloudflare demo ([`e2e/README.md`](../e2e/README.md)).
+- **`node e2e/early-access.mjs --start`** (by hand, not in CI) drives `astro dev`: sign-up through the console email, the guard, anonymous and non-supporter refusals without leaks, a supporter grant written into payments' storage, reading the comic, and the redirect at release.
 
-**Distribution.** `npm create astro@latest -- --template github:matterandmotion/emdash-webcomic-kit/templates/webcomic`.
+**Design.** Tokens, light and dark themes, accessible defaults. Payments' components are styled from the design tokens (`src/styles/payments.css`), readers' through `--readers-*`.
+
+**Distribution.** `npm create astro@latest -- --template github:matterandmotion/emdash-webcomic-kit/templates/webcomic`. The template asks npm for every package, the kit's own included, so a plain copy installs on its own; in this workspace, `overrides` in `pnpm-workspace.yaml` link the kit's own packages instead (§7).
 
 ---
 
@@ -221,7 +237,7 @@ The template's seed is built from three parts:
 | Part | Source | Covers |
 |---|---|---|
 | Serial profile | `emdash-series` | `series` and `chapters` collections; installment fields `series`, `chapter`, `number` |
-| Release profile | `emdash-releases` | series `early_access_days`, `early_access_tier`, `members_only`; installment fields `early_access_at`, `access_tier`, `members_only` |
+| Release profile | `emdash-releases` | series `early_access_days`, `early_access_tier`, `release_schedule`, `on_hiatus`, `hiatus_until`, `hiatus_note`; installment fields `early_access_at`, `access_tier`, `members_only` |
 | Comic extension | this repo, below | — |
 
 ### 4.1 Comic extension
@@ -272,26 +288,31 @@ sequenceDiagram
   participant Notify as emdash-notify
 
   Editor->>Admin: drop 12 images, pick series
-  Admin->>Rel: POST slots/reserve?n=12 (admin session, CAS per slot)
-  Admin->>Core: create entries (REST) with early_access_at, then schedule at slots
+  Admin->>Rel: POST slots/reserve {count: 12} (admin session, CAS per slot, held 1 h)
+  Admin->>Core: create entries (REST), then schedule each at its slot
   Core->>Series: content:beforeSave → assign number (updateIf counter)
-  Core->>Rel: content:afterSchedule → fill early_access_at if empty
+  Core->>Rel: content:afterSchedule → set early_access_at from the series' days
+  Admin->>Rel: POST slots/release (unused slots)
   Note over Core: at the scheduled time core publishes (on-time since 1.6)
-  Core->>Notify: content:afterPublish → CAS notified:<id> → queue
-  Notify->>Notify: cron drains queue via Resend
+  Core->>Notify: content:afterPublish → CAS <collection>:<id> → queue
+  Notify->>Notify: cron drains the queue (Resend, or the site's own email)
 ```
 
 ### 5.2 Early access in the template
 
 The template follows the shared model ([emdash-plugins §7.1](https://github.com/matterandmotion/emdash-plugins/blob/main/docs/architecture.md#71-early-access-and-supporter-only-content)):
 
-- **Scheduled until release.** An early-access comic stays *scheduled* until its public release, so it never shows up in public listings, feeds, search, the sitemap or `nav`.
-- **The `/early/[series]/[slug]` route.** It always sends `Cache-Control: private, no-store`. For each request it:
-  1. asks `emdash-payments` `access/check` whether the signed-in reader is entitled;
-  2. if so, loads the entry from `emdash-releases` `gated/entry`;
-  3. renders it with `<ComicReader>`.
-- **At release.** Core publishes the comic at its scheduled time. The comic then appears at `/[series]/[slug]`, and the `/early/...` URL redirects there.
-- **Public archives** show nothing about the comic until that point (D20).
+- **Scheduled until release.** An early-access comic stays *scheduled* until its public release, and a members-only comic stays a draft, so neither shows up in public listings, feeds, search, the sitemap or `nav`. Public archives show nothing about the comic until release (D20).
+- **The `/early/[series]/[slug]` route** calls `getEarlyEntry` (`emdash-releases`) with `canRead: tierCheck(Astro)` (`emdash-payments`), so releases' hub route answers first and payments' `access/check` runs only when the window is open. Every answer, redirects and errors included, is `private, no-store` and `noindex`.
+- **At release**, core publishes the comic at its scheduled time. The comic then appears at `/[series]/[slug]`, and the `/early/...` URL redirects there.
+
+The route's answers (D34):
+- **open**: the comic with `<ComicReader>` and `<Transcript>`, and an "Early access · public on …" banner, only under the comic's own series;
+- **locked** (`200`): everything else a reader can't open: early access not started, a tier they don't hold, not signed in, a comic asked for under another series, an unknown slug, a comic never in early access. One page for all of them, with nothing about the comic (no title, series, tier or dates) and no reads of the series or tiers: payments' `Locked` panel under the page's own heading, with a link to `/support` and, signed out, a sign-in link with `next` back to the page. `getEarlyEntry()` answers `locked` for all of these, so a guessed slug can't confirm that an unpublished comic exists;
+- **released**: a `302` to the comic's public page under its own series (read from the published comic, else releases' `url` when it's a path on this site), never to the address's series segment, which anyone can type (`/early/%2Fevil.example/<slug>` once redirected to `//evil.example/<slug>`); `comicPath()` encodes both parts;
+- **unavailable** (`503`): releases couldn't be reached.
+
+Readers without access never see the comic's title, pages, transcript or notes (the smoke test, the e2e script and the leak suite check for canary strings and the image's storage key). `/early` lists what the signed-in reader can open (`listEarlyAccess`' `open` items); readers without the tier see how many comics are waiting, and signed-out visitors see neither. Supporters also get an email when a comic opens to them (§3.3, "Supporter emails") and can follow early access in a private feed.
 
 ### 5.3 Migrating a comic
 
@@ -347,7 +368,8 @@ emdash-webcomic-kit/
 ├─ templates/
 │  └─ webcomic/           starter template (seed, pages, middleware, config)
 ├─ examples/demo-comic/   CC0 sample comic for tests and the demo site
-├─ e2e/                   Playwright tests against the template
+├─ tools/astro-check/     astro check for every .astro file, with its own TypeScript 6 (not published)
+├─ e2e/                   leak suite and early-access script against the template (Node scripts)
 ├─ docs/                  architecture.md, guides
 ├─ .changeset/
 └─ .github/workflows/
@@ -355,20 +377,24 @@ emdash-webcomic-kit/
 
 **Tooling.** The same as `emdash-plugins`:
 - pnpm, TypeScript (strict), Node ≥ 22.16;
-- `@emdash-cms/plugin-cli` and tsdown for builds;
-- vitest and Playwright for tests;
-- changesets for releases.
+- `tsc` for builds (both packages here are native or Node code, so there is no plugin-cli bundle);
+- `astro check` (`@astrojs/check` in `tools/astro-check`, run by `pnpm typecheck`) for the template and the comics components, with TypeScript 6 installed for that check alone, because Astro's language server can't use TypeScript 7 yet. It builds `emdash-comics` first, since the template's config imports it;
+- vitest for tests, plus Node scripts against the template (`scripts/smoke*.mjs`, `e2e/`);
+- changesets for releases (`.github/workflows/release.yml`: a "Version packages" pull request, then trusted publishing with provenance).
 
 **Working with `emdash-plugins`**
 - **Dependencies.** The kit depends on **published** `@matterandmotion/emdash-*` versions. Renovate opens PRs when new versions come out.
-- **Testing unreleased changes.** CI can test against a `emdash-plugins` **preview build** (pkg.pr.new) by manual dispatch. Use it when a shared change needs checking before release.
-- **Local development.** Check out both repos side by side in the same folder. The opt-in `pnpm dev:link` script links local `emdash-plugins` builds. It's off by default, so a fresh clone always builds against published versions.
+- **Testing unreleased changes.** `emdash-plugins` pull requests publish **preview builds** (pkg.pr.new) that a kit branch can install to check a shared change before release. A CI job that does this on manual dispatch isn't built; phase 2 vendored tarballs instead (below).
+- **Local development.** Check out both repos side by side in the same folder. A fresh clone of `main` always builds against published versions.
+- **Unreleased shared packages (phase 2, done).** Kit work that needed a shared package that wasn't on npm yet lived on the long-lived kit branch `phase2`, and the template installed that package from a `pnpm pack` tarball in `templates/webcomic/vendor/` (a `file:` dependency), made by a `vendor:plugins` script from an `emdash-plugins` checkout. Once `emdash-releases`, `emdash-payments`, `emdash-readers`, `emdash-bookmarks` (0.1.0) and `emdash-notify` 0.3.0 were on npm (12 December 2026), the template went back to npm ranges and the tarballs and the script were deleted. To do it again: keep the work on a branch, vendor from the other repo's `main`, commit the tarballs with the lockfile, and switch to npm before merging into `main`.
+- **The kit's own packages in the template.** The template asks npm for `emdash-comics` and the CLI (`^0.1.1`, `^0.1.0`), so a copy made with `create astro --template` installs on its own. In this workspace, `overrides` in `pnpm-workspace.yaml` replace them with the workspace's packages, so the template, its smoke test and the leak suite always run the current code. Changesets treats the template as a dependent: when it releases a new minor of comics or the CLI, the Version packages PR raises the template's range too, and the copy installs the new version once that PR is merged and published. CI's `template-copy` job copies the template outside the workspace, installs it with npm (the kit's own packages packed from the workspace, everything else from npm) and builds it.
 
-**CI**
-1. Lint, typecheck and unit tests.
-2. Template e2e on Node, with plugins in-process and then sandboxed (workerd).
-3. The template **leak suite**, the same checks as in `emdash-plugins`, run against the real template.
-4. A Cloudflare preview (on demand or nightly, once an account token is configured).
+**CI** (`.github/workflows/ci.yml`, on pushes to `main` and on pull requests; the `phase2` branch gets CI only through a pull request)
+1. Lint, typecheck (`astro check` included) and unit tests.
+2. The template's **smoke test** on its Node build, with every plugin in-process (`pnpm smoke`).
+3. The template **leak suite**, the same checks as in `emdash-plugins`, against the same build (`pnpm leaks`).
+
+Not built yet: a sandboxed (workerd) run of the template, and a Cloudflare preview (on demand or nightly, once an account token is configured).
 
 ---
 
@@ -380,7 +406,7 @@ The phases are ordered by dependency rather than by calendar. One date shapes th
 |---|---|---|---|
 | **0. Foundations** | Repo, CI, a bare template on Node and Workers Paid, `readerGuard()` wiring, the demo comic, the template leak-suite harness, V3 | Toolkit, fixture site, preview releases, spikes | The template deploys on both targets and content contract v0 is frozen |
 | **1. Read comics** (Toocheke free parity). **Done, 4 December 2026.** | `emdash-comics` (widgets, components, bulk upload with plain scheduling), template pages, CLI `doctor`/`migrate`/`import` (WXR + Tapas, with comments) | `emdash-series`, `emdash-feeds`, `emdash-notify`, `emdash-engagement` | The template runs on Cloudflare with the demo comic, and email updates reach subscribers |
-| **2. Support the creator** (Premium parity). **Next.** | Early-access route and pages, support and account pages, bulk upload with slots and early access | `emdash-readers`, `emdash-bookmarks`, `emdash-releases`, `emdash-payments` | Early access works end to end with Stripe and Patreon on Cloudflare, and the leak suite passes |
+| **2. Support the creator** (Premium parity). **Built on `phase2`, 5 December 2026**; waits for the shared packages' first npm release and the Stripe, Patreon and Cloudflare checks. | Early-access route and pages, support and account pages, bulk upload with slots and early access | `emdash-readers`, `emdash-bookmarks`, `emdash-releases`, `emdash-payments` | Early access works end to end with Stripe and Patreon on Cloudflare, and the leak suite passes |
 | **3. Reach and polish** | More importers (Webcomic, Webtoon, ComicFury, Manga+Press, ComicControl, Grawlix), accessibility audit, template i18n | `emdash-syndicate`, `emdash-transcripts`, funnel, protected media if needed, storefront | A documented, audited 1.0, and a real comic migrated from WordPress or Tapas runs on Cloudflare |
 | **4. Beyond** | — | `emdash-activitypub` | — |
 
@@ -390,7 +416,7 @@ The phases are ordered by dependency rather than by calendar. One date shapes th
 
 ## 9. Verification backlog
 
-V1 (Workers Free) is done, and V2, V4–V12 are tracked in [`emdash-plugins` §14](https://github.com/matterandmotion/emdash-plugins/blob/main/docs/architecture.md#14-verification-backlog). Webcomic-specific:
+V1 (Workers Free) is done, and V2, V4–V12 and V14–V18 (phase 2: bridge-call budgets, reader accounts, Stripe, Patreon and the Workers checks, all three still open on the demo) are tracked in [`emdash-plugins` §14](https://github.com/matterandmotion/emdash-plugins/blob/main/docs/architecture.md#14-verification-backlog). Webcomic-specific:
 
 | # | Question | How |
 |---|---|---|
@@ -407,7 +433,7 @@ V1 (Workers Free) is done, and V2, V4–V12 are tracked in [`emdash-plugins` §1
 
 ## 11. Decision log
 
-These decisions are specific to the kit. Shared decisions (D1, D3–D12, D14, D16, D17, D19) are in the [`emdash-plugins` decision log](https://github.com/matterandmotion/emdash-plugins/blob/main/docs/architecture.md#16-decision-log).
+These decisions are specific to the kit. Shared decisions (D1, D3–D12, D14, D16, D17, D19, D21–D32) are in the [`emdash-plugins` decision log](https://github.com/matterandmotion/emdash-plugins/blob/main/docs/architecture.md#16-decision-log).
 
 | ID | Decision | Rationale | Alternatives considered |
 |---|---|---|---|
@@ -416,3 +442,9 @@ These decisions are specific to the kit. Shared decisions (D1, D3–D12, D14, D1
 | D15 | Long webtoon images are stored as segments of at most 4000 px | EmDash skips transforms when a requested dimension exceeds 4000 px (`MAX_TRANSFORM_DIMENSION`), so taller images are always served at full size (V3) | Serving originals |
 | D18 | Comic URLs are `/<series>/<slug>`, and early access is `/early/<series>/<slug>` | Readable, shareable URLs; series slugs are checked against reserved route names | `/comic/<series>/<number>` |
 | D20 | No early-access teasers in public listings | A comic stays invisible to the public until release, so there's nothing to leak or keep in sync | "Coming soon to supporters" cards |
+| D33 | Public pages opt into the route cache one by one (`cachePublic()`), with no `routeRules`; personal pages send `private, no-store` | A route rule for `/[series]` also matches `/account` and `/early`, and a cached page is served to signed-in readers too | Pattern rules |
+| D34 | The early-access page gives every reader who can't open a comic the same `200` locked page, with nothing about the comic, and redirects after release only to the published comic's own path | A guessed or crafted address must not confirm that an unpublished comic exists, nor redirect off the site | Distinct 404 and "not yet" pages; redirecting by the address's series |
+| D35 | Until a shared package is on npm, the kit's `phase2` branch installs it from a `pnpm pack` tarball vendored into the template; `main` stays on npm (done: all on npm since 12 December 2026, tarballs removed) | One copy of `emdash`, CI and fresh clones work, and `main` never depends on unpublished code | Links into the other repository; pkg.pr.new builds |
+| D36 | `migrate` creates supporter tiers only on a site that has none; otherwise the creator adds and ranks new tiers by hand | A reader's best tier opens everything ranked at or below it, so where a new tier goes is the creator's choice | Always creating missing tiers at rank 1 |
+| D37 | Supporter emails run from the `supporterEmails()` plugin on EmDash's cron, not a Worker Cron Trigger | One code path on Node and Cloudflare | A Worker `scheduled` override on Cloudflare |
+| D38 | Cached pages are the same for everyone: the header's account link, the bookmark buttons and the comment area start anonymous, and the browser fills in the reader's state | The route cache serves its anonymous copy to signed-in readers (P8) | Uncached comic pages for signed-in readers |

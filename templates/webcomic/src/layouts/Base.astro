@@ -7,6 +7,7 @@ import LiveSearch from "emdash/ui/search";
 import { getSiteLocale } from "../utils/locale";
 import { resolveBlogSiteIdentity } from "../utils/site-identity";
 import "../styles/tokens.css";
+import "../styles/payments.css";
 import "../styles/theme.css";
 
 interface Props {
@@ -74,8 +75,10 @@ const pageCtx = createPublicPageContext({
 	siteName: siteTitle,
 });
 
-// Check if user is logged in (for showing admin link)
-const isLoggedIn = !!Astro.locals.user;
+// Staff (Contributor and up) get a link to the admin. Reader accounts can't
+// open the admin (the reader guard), so they don't. Cached pages are the
+// anonymous render, so the link only shows on pages rendered for the user.
+const isStaff = (Astro.locals.user?.role ?? 0) >= 20;
 
 const TRAILING_SLASH = /\/$/;
 const currentPath = Astro.url.pathname.replace(TRAILING_SLASH, "") || "/";
@@ -222,8 +225,29 @@ const year = new Date().getFullYear();
 							></path></svg
 						>
 					</a>
+					{/* The same link for everyone, so cached pages stay right: /account
+					    sends signed-out visitors to /sign-in (emdash-readers). */}
+					<a
+						href="/account"
+						class="icon-btn site-account-link"
+						aria-label="Your account"
+						title="Your account"
+						data-testid="account-link"
+					>
+						<svg
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="1.75"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							aria-hidden="true"
+							><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"
+							></path></svg
+						>
+					</a>
 					{
-						isLoggedIn && (
+						isStaff && (
 							<a href="/_emdash/admin" class="btn btn--ghost btn--sm nav-admin">
 								Admin
 							</a>
@@ -357,6 +381,23 @@ const year = new Date().getFullYear();
 										d="m3 7 9 6 9-6"></path></svg
 								>
 								Email updates
+							</a>
+						</li>
+						<li>
+							<a href="/support" data-testid="footer-support">
+								<svg
+									viewBox="0 0 24 24"
+									fill="none"
+									stroke="currentColor"
+									stroke-width="1.75"
+									stroke-linecap="round"
+									stroke-linejoin="round"
+									aria-hidden="true"
+									><path
+										d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"
+									></path></svg
+								>
+								Support the comic
 							</a>
 						</li>
 					</ul>
@@ -1490,6 +1531,11 @@ const year = new Date().getFullYear();
 
 				.site-search-link {
 					display: inline-grid;
+					width: 2.5rem;
+					height: 2.5rem;
+				}
+
+				.site-account-link {
 					width: 2.5rem;
 					height: 2.5rem;
 				}

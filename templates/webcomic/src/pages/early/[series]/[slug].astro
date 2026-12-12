@@ -1,0 +1,224 @@
+---
+// A comic in early access: /early/<series>/<slug> (D18).
+//
+// The comic is still scheduled, so nothing public shows it (D20).
+// emdash-releases hands over its content only while its early-access window
+// is open and only after our access check says yes: emdash-payments'
+// tierCheck(), which asks whether the signed-in reader holds the tier the
+// comic (or its series) needs. The page varies by reader, so every answer,
+// redirects and errors included, is `private, no-store`, and it never sets a
+// cache time (src/lib/cache.ts).
+//
+// Readers who can't open the comic get one page, with one status (200),
+// whatever the address: a comic that isn't open yet, one that needs a tier
+// they don't have, one asked for under another series and an address that
+// leads nowhere all look the same, so a guessed slug (slugs come from titles)
+// can't confirm that an unpublished comic exists. That page says nothing
+// about the comic: no title, series, tier or dates (the leak suite checks
+// this). emdash-releases only describes a comic in the `open` state.
+import ComicReader from "@matterandmotion/emdash-comics/astro/ComicReader.astro";
+import Transcript from "@matterandmotion/emdash-comics/astro/Transcript.astro";
+import { tierCheck } from "@matterandmotion/emdash-payments/astro";
+import Locked from "@matterandmotion/emdash-payments/components/Locked.astro";
+import { getEarlyEntry } from "@matterandmotion/emdash-releases/astro";
+import { decodeSlug } from "emdash";
+import { PortableText } from "emdash/ui";
+import LocalTimes from "../../../components/LocalTimes.astro";
+import Base from "../../../layouts/Base.astro";
+import { noStore } from "../../../lib/cache";
+import {
+	type ComicPage,
+	comicPath,
+	getComicBySlug,
+	getSeries,
+	seriesPath,
+} from "../../../lib/comics";
+import { earlyPath, localPath, SIGN_IN_PATH, SUPPORT_PATH } from "../../../lib/early";
+import { utcTime } from "../../../lib/time";
+
+noStore(Astro);
+
+const seriesSlug = decodeSlug(Astro.params.series);
+const slug = decodeSlug(Astro.params.slug);
+const result =
+	seriesSlug && slug
+		? await getEarlyEntry(Astro, { collection: "comics", slug, canRead: tierCheck(Astro) })
+		: ({ state: "locked" } as const);
+
+// Out now: the early link leads to the public page, under the comic's own
+// series (never the address's, which anyone can type: `/early/%2Fevil.example/…`
+// would otherwise send readers to another site).
+if (result.state === "released" && slug) {
+	const { comic } = await getComicBySlug(slug);
+	const location = comic?.series ? comicPath(comic) : localPath(result.url, Astro.url.origin);
+	if (location) {
+		return new Response(null, {
+			status: 302,
+			headers: { location, "cache-control": "private, no-store" },
+		});
+	}
+}
+
+// Only an `open` comic under its own series is shown; anything else is the
+// same locked page (a released comic without a public address included).
+const open = result.state === "open" && result.series === seriesSlug ? result : null;
+const state = open ? "open" : result.state === "unavailable" ? "unavailable" : "locked";
+if (state === "unavailable") Astro.response.status = 503;
+
+const signedIn = Boolean(Astro.locals.user);
+const here = seriesSlug && slug ? earlyPath(seriesSlug, slug) : "/early";
+
+interface EarlyComic {
+	title?: string;
+	number?: number;
+	pages?: ComicPage[];
+	notes?: unknown;
+}
+const comic = open ? (open.data as EarlyComic) : null;
+const { series } = open ? await getSeries(open.series ?? "") : { series: undefined };
+const seriesTitle = series?.title ?? open?.series ?? "";
+const pages = comic?.pages ?? [];
+const title = comic?.title ?? open?.title ?? "";
+const members = open?.kind === "members";
+const releaseAt = open?.releaseAt ?? null;
+const direction = (series?.reading_direction ?? "ltr") as "ltr" | "rtl" | "vertical";
+---
+
+<Base
+	title={comic ? `${title} · ${seriesTitle}` : "Early access"}
+	description={comic ? `${seriesTitle} #${comic.number ?? ""} in early access` : "Early access for supporters"}
+	robots="noindex"
+>
+	<div class="frame early" data-testid="early" data-state={state}>
+		{
+			comic && open && (
+				<article class="early__comic" data-testid="early-comic">
+					<p class="early__banner" data-testid="early-banner">
+						{members ? (
+							"For supporters only"
+						) : (
+							<>
+								Early access · public on{" "}
+								<time datetime={releaseAt ?? ""} data-local-time>
+									{utcTime(releaseAt)}
+								</time>
+							</>
+						)}
+					</p>
+					<header class="early__header">
+						<p class="early__series">
+							<a href={seriesPath(open.series ?? "")}>{seriesTitle}</a>
+							{typeof comic.number === "number" && <> · #{comic.number}</>}
+						</p>
+						<h1>{title}</h1>
+					</header>
+					<ComicReader title={title} pages={pages} direction={direction} />
+					<Transcript pages={pages} />
+					{comic.notes ? (
+						<div class="early__notes">
+							<PortableText value={comic.notes as never} />
+						</div>
+					) : null}
+					<p class="early__more">
+						<a href="/early">More in early access</a>
+					</p>
+				</article>
+			)
+		}
+		{
+			state === "locked" && (
+				<section class="early__gate" data-testid="early-locked" data-signed-in={String(signedIn)}>
+					<p class="eyebrow">Supporters</p>
+					<h1>Early access</h1>
+					<Locked
+						signedIn={signedIn}
+						returnPath={here}
+						supportPath={SUPPORT_PATH}
+						signInPath={SIGN_IN_PATH}
+						headingLevel={2}
+						labels={{ title: "Read it as a supporter" }}
+						class="early__locked"
+					>
+						<p>
+							Supporters read new comics here before everyone else, and a few comics that are only
+							for them.
+						</p>
+						{signedIn && (
+							<p>
+								Nothing at this address is open to your account right now. It may need a different
+								tier, or its early access may not have started yet. <a href="/early">See what you can
+								read now</a>.
+							</p>
+						)}
+					</Locked>
+				</section>
+			)
+		}
+		{
+			state === "unavailable" && (
+				<section class="early__gate" data-testid="early-unavailable">
+					<h1>Early access isn't available right now</h1>
+					<p>Please try again in a little while.</p>
+				</section>
+			)
+		}
+	</div>
+	<LocalTimes />
+</Base>
+
+<style>
+	.early {
+		padding-block: var(--spacing-10) var(--spacing-16);
+	}
+
+	.early__comic {
+		max-width: 900px;
+		margin-inline: auto;
+	}
+
+	.early__banner {
+		margin-block-end: var(--spacing-4);
+		padding: var(--spacing-2) var(--spacing-4);
+		border-radius: var(--radius-full);
+		background: var(--color-fill);
+		font-size: var(--font-size-sm);
+		color: var(--color-text-secondary);
+		justify-self: start;
+		width: fit-content;
+	}
+
+	.early__header {
+		margin-block-end: var(--spacing-6);
+	}
+
+	.early__series {
+		color: var(--color-muted);
+		font-size: var(--font-size-sm);
+	}
+
+	.early__notes,
+	.early__more {
+		margin-block-start: var(--spacing-8);
+	}
+
+	.early__gate {
+		display: grid;
+		gap: var(--spacing-4);
+		max-width: 36rem;
+		margin-inline: auto;
+		padding-block: var(--spacing-10);
+	}
+
+	.early__gate h1 {
+		font-size: var(--font-size-3xl);
+	}
+
+	.early__gate :global(.mm-payments-locked-title) {
+		font-size: var(--font-size-xl);
+	}
+
+	.early__gate :global(.mm-payments-locked-body) {
+		display: grid;
+		gap: var(--spacing-3);
+	}
+</style>

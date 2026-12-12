@@ -312,7 +312,10 @@ export interface Sery {
 	credits?: { name?: string | null; role?: string | null }[];
 	early_access_days?: number;
 	early_access_tier?: string;
-	members_only?: boolean;
+	release_schedule?: string;
+	on_hiatus?: boolean;
+	hiatus_until?: string;
+	hiatus_note?: string;
 	createdAt: Date;
 	updatedAt: Date;
 	publishedAt: Date | null;

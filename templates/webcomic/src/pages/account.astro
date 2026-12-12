@@ -1,0 +1,292 @@
+---
+// /account: the reader's account. It replaces the page emdash-readers would
+// add (the integration sees this file and skips its own) and keeps its frame,
+// AccountShell: who is signed in, the "Your data" section (export and delete)
+// and the sign-out button. Inside it, the template adds what the reader keeps
+// on this site (emdash-bookmarks, read in-process as the reader): where they
+// left off in each series, their bookmarks and the series they follow; then
+// their membership (emdash-payments' account components): memberships and
+// the billing portal, the other email addresses they pay with, and their
+// private feed of early-access comics.
+// Personal, so it sends `private, no-store` and never calls cachePublic().
+import {
+	getBookmarks,
+	getContinueReading,
+	getFollows,
+} from "@matterandmotion/emdash-bookmarks/astro";
+import { getMyAccess } from "@matterandmotion/emdash-payments/astro";
+import LinkedEmails from "@matterandmotion/emdash-payments/components/LinkedEmails.astro";
+import Memberships from "@matterandmotion/emdash-payments/components/Memberships.astro";
+import PrivateFeed from "@matterandmotion/emdash-payments/components/PrivateFeed.astro";
+import { getReader } from "@matterandmotion/emdash-readers/astro";
+import AccountShell from "@matterandmotion/emdash-readers/components/AccountShell.astro";
+import ReaderLayout from "../layouts/Reader.astro";
+import { noStore } from "../lib/cache";
+import { type ComicData, comicPath, getSeriesList, seriesPath } from "../lib/comics";
+import { SIGN_IN_PATH, SUPPORT_PATH, signInPath } from "../lib/early";
+import { PAYMENTS_PLUGIN_ID, SUPPORTER_FEED_PATH } from "../lib/support";
+
+const reader = getReader(Astro);
+if (!reader) {
+	return new Response(null, {
+		status: 303,
+		headers: { location: signInPath("/account"), "cache-control": "private, no-store" },
+	});
+}
+noStore(Astro);
+
+const COMICS = "comics";
+const after = Astro.url.searchParams.get("bookmarks");
+const [reading, bookmarks, follows, { series }, membership] = await Promise.all([
+	getContinueReading<ComicData>(Astro, { limit: 6 }),
+	getBookmarks<ComicData>(Astro, { collection: COMICS, limit: 20, cursor: after }),
+	getFollows(Astro, { limit: 50 }),
+	getSeriesList(),
+	getMyAccess(Astro, { pluginId: PAYMENTS_PLUGIN_ID }),
+]);
+// Back from Stripe Checkout (payments' successPath, /account?support=thanks).
+const thanks = Astro.url.searchParams.get("support") === "thanks";
+const supporter = (membership?.tiers.length ?? 0) > 0;
+const titles = new Map(series.map((item) => [item.slug, item.title]));
+const seriesTitle = (slug: string | null | undefined) => (slug ? (titles.get(slug) ?? slug) : "");
+const places = reading.filter((item) => item.collection === COMICS);
+const followed = follows.items.filter((item) => item.collection === COMICS);
+---
+
+<ReaderLayout title="Your account" description="Your account on this site.">
+	<div class="account" data-testid="account">
+		<AccountShell reader={reader}>
+			{
+				thanks && (
+					<p class="account-thanks" role="status" data-testid="account-thanks">
+						Thank you for supporting the comic! Your membership shows below as soon as the payment
+						goes through, usually within a minute.
+					</p>
+				)
+			}
+			<section class="readers-section account-section" data-testid="account-continue" aria-labelledby="continue-title">
+				<h2 id="continue-title">Continue reading</h2>
+				{
+					places.length === 0 ? (
+						<p class="readers-muted">Nothing yet. Each series you read shows up here, at the comic you were on.</p>
+					) : (
+						<ul class="account-list">
+							{places.map((item) => (
+								<li>
+									<a href={comicPath(item.entry.data)}>
+										#{item.entry.data.number} {item.entry.data.title}
+									</a>
+									<span class="account-list__meta">{seriesTitle(item.entry.data.series)}</span>
+								</li>
+							))}
+						</ul>
+					)
+				}
+			</section>
+
+			<section class="readers-section account-section" data-testid="account-bookmarks" aria-labelledby="bookmarks-title">
+				<h2 id="bookmarks-title">Bookmarks</h2>
+				{
+					bookmarks.items.length === 0 ? (
+						<p class="readers-muted">
+							{after ? "No more bookmarks." : "No bookmarks yet. Use Bookmark on any comic to keep it here."}
+						</p>
+					) : (
+						<ul class="account-list">
+							{bookmarks.items.map((item) => (
+								<li>
+									<a href={comicPath(item.entry.data)}>
+										#{item.entry.data.number} {item.entry.data.title}
+									</a>
+									<span class="account-list__meta">{seriesTitle(item.entry.data.series)}</span>
+									<button
+										type="button"
+										class="account-toggle"
+										data-mm-bookmark
+										data-collection={COMICS}
+										data-id={item.id}
+										aria-pressed="true"
+									>
+										<span class="account-toggle__on">Remove</span>
+										<span class="account-toggle__off">Bookmark again</span>
+									</button>
+								</li>
+							))}
+						</ul>
+					)
+				}
+				{
+					(bookmarks.cursor || after) && (
+						<p class="account-more">
+							{after && <a href="/account">Newest bookmarks</a>}
+							{bookmarks.cursor && (
+								<a href={`/account?bookmarks=${encodeURIComponent(bookmarks.cursor)}`}>Older bookmarks</a>
+							)}
+						</p>
+					)
+				}
+			</section>
+
+			<section class="readers-section account-section" data-testid="account-follows" aria-labelledby="follows-title">
+				<h2 id="follows-title">Following</h2>
+				{
+					followed.length === 0 ? (
+						<p class="readers-muted">No series yet. Use Follow series on a comic or a series page.</p>
+					) : (
+						<ul class="account-list">
+							{followed.map((item) => (
+								<li>
+									{item.series ? (
+										<a href={seriesPath(item.series)}>{seriesTitle(item.series)}</a>
+									) : (
+										<span>Every series</span>
+									)}
+									<button
+										type="button"
+										class="account-toggle"
+										data-mm-follow
+										data-collection={COMICS}
+										data-series={item.series ?? undefined}
+										aria-pressed="true"
+									>
+										<span class="account-toggle__on">Unfollow</span>
+										<span class="account-toggle__off">Follow again</span>
+									</button>
+								</li>
+							))}
+						</ul>
+					)
+				}
+				<p class="readers-muted">
+					For an email when a new comic is out, <a href="/subscribe">subscribe to email updates</a>.
+				</p>
+			</section>
+
+			<section class="readers-section account-section" data-testid="account-membership" aria-labelledby="membership-title">
+				<h2 id="membership-title">Membership</h2>
+				<Memberships
+					access={membership}
+					pluginId={PAYMENTS_PLUGIN_ID}
+					supportPath={SUPPORT_PATH}
+					signInPath={SIGN_IN_PATH}
+				/>
+			</section>
+
+			<section class="readers-section account-section" data-testid="account-emails" aria-labelledby="emails-title">
+				<h2 id="emails-title">Email addresses</h2>
+				<LinkedEmails
+					pluginId={PAYMENTS_PLUGIN_ID}
+					labels={{
+						intro:
+							"Pay with another email address, such as your Patreon or Ko-fi one? Add it here, and memberships paid with it count on this account.",
+					}}
+				/>
+			</section>
+
+			<section class="readers-section account-section" data-testid="account-feed" aria-labelledby="feed-title">
+				<h2 id="feed-title">Private feed</h2>
+				{
+					supporter ? (
+						<PrivateFeed
+							feedPath={SUPPORTER_FEED_PATH}
+							pluginId={PAYMENTS_PLUGIN_ID}
+							labels={{
+								intro:
+									"Follow the comics in early access in your feed reader, with your own private address. It works while you're a supporter. Keep it to yourself: anyone with it can read the feed.",
+							}}
+						/>
+					) : (
+						<p class="readers-muted" data-testid="account-feed-supporters">
+							Supporters get a private feed of the comics in early access, for their feed reader.{" "}
+							<a href={SUPPORT_PATH}>Become a supporter</a>
+						</p>
+					)
+				}
+			</section>
+		</AccountShell>
+	</div>
+</ReaderLayout>
+
+<style>
+	.account {
+		--readers-max-width: 40rem;
+	}
+
+	.account-section h2 {
+		margin-block-end: var(--spacing-1);
+	}
+
+	.account-list {
+		display: grid;
+		gap: var(--spacing-3);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.account-list li {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: var(--spacing-1) var(--spacing-3);
+	}
+
+	.account-list a {
+		font-weight: 500;
+	}
+
+	.account-list__meta {
+		color: var(--color-muted);
+		font-size: var(--font-size-sm);
+	}
+
+	.account-toggle {
+		margin-inline-start: auto;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--color-text-secondary);
+		font: inherit;
+		font-size: var(--font-size-sm);
+		text-decoration: underline;
+		text-decoration-color: var(--color-border-strong);
+		text-underline-offset: 0.2em;
+		cursor: pointer;
+	}
+
+	.account-toggle:hover {
+		color: var(--color-text);
+	}
+
+	.account-toggle[aria-pressed="true"] .account-toggle__off,
+	.account-toggle:not([aria-pressed="true"]) .account-toggle__on {
+		display: none;
+	}
+
+	.account-thanks {
+		padding: var(--spacing-3) var(--spacing-4);
+		border-radius: var(--radius);
+		background: var(--color-fill);
+		color: var(--color-text);
+	}
+
+	.account-more {
+		display: flex;
+		gap: var(--spacing-4);
+		font-size: var(--font-size-sm);
+	}
+</style>
+
+<script>
+	import { startBookmarks } from "../scripts/reading";
+
+	// The lists come from the server; bookmarks and follows made while signed
+	// out move to the account the first time a page loads signed in (often
+	// this one, right after signing in). Show them by loading the page again.
+	document.addEventListener("mm-bookmarks:merged", (event) => {
+		const { merged } = (event as CustomEvent<{ merged: Record<string, number> }>).detail;
+		const total = Object.values(merged ?? {}).reduce((sum, count) => sum + count, 0);
+		if (total > 0) location.reload();
+	});
+	startBookmarks();
+</script>

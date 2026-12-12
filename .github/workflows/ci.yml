@@ -29,7 +29,8 @@ jobs:
       - run: pnpm test
 
   # Builds the webcomic template for Node, runs its setup seed (demo comic
-  # included) and checks pages, redirects, sitemap, feeds and images.
+  # included) and checks pages, redirects, sitemap, feeds and images, then
+  # runs the leak suite on the same build (e2e/README.md).
   template:
     runs-on: ubuntu-latest
     steps:
@@ -41,3 +42,22 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm smoke
+      - name: Leak suite (no unpublished comic reaches anyone without access)
+        run: pnpm leaks
+
+  # Copies the template outside the workspace, as `create astro --template`
+  # does, then installs it with npm, builds it and runs its smoke test there
+  # (scripts/template-copy.mjs). The kit's own packages come from tarballs
+  # packed here, so it checks what's about to be published; the rest from npm.
+  template-copy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: node scripts/template-copy.mjs

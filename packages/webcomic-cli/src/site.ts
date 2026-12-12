@@ -332,6 +332,50 @@ export class Site {
 		return (await this.request<{ items: SitePlugin[] }>("GET", "admin/plugins")).items;
 	}
 
+	/** The IDs of the sign-in providers the site has registered (`authProviders`). */
+	async authProviders(): Promise<string[]> {
+		const mode = await this.request<{ providers?: Array<{ id?: unknown }> }>("GET", "auth/mode");
+		return (mode.providers ?? [])
+			.map((provider) => provider.id)
+			.filter((id): id is string => typeof id === "string");
+	}
+
+	/** Whether the site can send email (an email provider, such as SMTP, is set up). */
+	async emailAvailable(): Promise<boolean> {
+		const settings = await this.request<{ available?: unknown }>("GET", "settings/email");
+		return settings.available === true;
+	}
+
+	/**
+	 * The site's chosen address: the deployment's (`siteUrl`, `EMDASH_SITE_URL`
+	 * or `SITE_URL`), else the **Site URL** in Settings → General; null when
+	 * neither is set. EmDash uses it for links in emails and from plugins.
+	 */
+	async siteOrigin(): Promise<string | null> {
+		const domain = await this.request<{ siteOrigin?: unknown }>("GET", "settings/domain");
+		return typeof domain.siteOrigin === "string" && domain.siteOrigin ? domain.siteOrigin : null;
+	}
+
+	/**
+	 * Whether the site answers through Cloudflare (a `cf-ray` header on
+	 * EmDash's public health route): on Workers, or a server behind
+	 * Cloudflare's proxy. False for a server answering by itself or behind
+	 * another proxy.
+	 */
+	async servedByCloudflare(): Promise<boolean> {
+		const response = await this.#fetch(`${this.url}/_emdash/api/health`, {
+			headers: this.#headers,
+			redirect: "manual",
+		});
+		await response.body?.cancel();
+		return response.headers.has("cf-ray");
+	}
+
+	/** Calls a plugin's route (`POST /_emdash/api/plugins/<id>/<route>`) and returns its data. */
+	pluginRoute<T>(id: string, route: string, body: Record<string, unknown> = {}): Promise<T> {
+		return this.request("POST", `plugins/${encodeURIComponent(id)}/${route}`, body);
+	}
+
 	pluginSettings(id: string): Promise<PluginSettings> {
 		return this.request("GET", `admin/plugins/${encodeURIComponent(id)}/settings`);
 	}

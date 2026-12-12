@@ -2,10 +2,12 @@
 // Every series and its comics, as thumbnail grids.
 import ArchiveGrid from "@matterandmotion/emdash-comics/astro/ArchiveGrid.astro";
 import Base from "../layouts/Base.astro";
+import { cachePublic } from "../lib/cache";
 import { comicPath, getSeriesComics, getSeriesList, seriesPath } from "../lib/comics";
 
 const { series: seriesList, cacheHint } = await getSeriesList();
 if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
+cachePublic(Astro, "listing");
 const archive = await Promise.all(
 	seriesList.map(async (series) => {
 		const { comics, cacheHint } = await getSeriesComics(series.slug);

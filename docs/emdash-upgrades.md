@@ -56,8 +56,11 @@ The code is in `packages/webcomic-cli/src/import/comments.ts`.
 
 **What we do.** `migrate` creates `mm_series_nav_comics` on `ec_comics (series, number, id)` with plain SQL, and `doctor` checks that it exists. EmDash only makes single-field indexes, which navigation queries can't use (P13). The SQL comes from `navigationIndexSql()` in `@matterandmotion/emdash-series/profile`.
 
+**What it costs.** EmDash doesn't know about the index, so while it exists the comics' `series` and `number` fields can't be deleted: EmDash drops a field's column with `ALTER TABLE … DROP COLUMN`, and SQLite (D1 too) refuses to drop a column an index uses. The delete fails with an error. On Node it's rolled back and the field stays; on D1, where EmDash's `withTransaction` runs the steps one by one, the field's record and its single-field index can already be gone while the column stays (read in EmDash 1.7.0's `deleteField`, not tried). The kit never needs those fields gone (`emdash-series` needs both), but to delete one anyway, drop the index first (`DROP INDEX mm_series_nav_comics;`, through `wrangler d1 execute` on Cloudflare or the SQLite file on Node); `migrate` creates it again once both fields are back. `doctor`'s navigation-index check says so when the index is there.
+
 **Check on each update.**
 - Can the schema API declare multi-field indexes now? If so, declare the index there and retire the SQL from `migrate`, `doctor` and the series profile.
+- Does deleting a field drop the indexes on its column first? If so, the note above (and `doctor`'s) can go.
 - Did content tables stop being named `ec_<collection>`?
 - After updating a dev site, run `emdash-webcomic doctor`. EmDash could drop indexes it doesn't know about during a schema change, and `doctor` reports the index as missing if that happens. Running `migrate` again recreates it.
 

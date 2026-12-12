@@ -258,7 +258,9 @@ export interface ExistingEntry {
 export type Publishing =
 	| { mode: "draft" }
 	| { mode: "publish" }
-	| { mode: "schedule"; start: LocalDateTime; cadence: Cadence; timeZone?: string | undefined };
+	| { mode: "schedule"; start: LocalDateTime; cadence: Cadence; timeZone?: string | undefined }
+	/** Release times reserved in `emdash-releases` (its `slots/reserve` route), in order. */
+	| { mode: "slots"; slots: readonly Date[] };
 
 export interface PlanOptions {
 	/** The series slug, when the collection has a series field. */
@@ -272,6 +274,13 @@ export interface PlanOptions {
 	/** The slugs of the entries (not trashed) whose pages came from each fingerprint. */
 	fingerprints?: ReadonlyMap<string, readonly string[]> | undefined;
 	publishing: Publishing;
+	/**
+	 * The series' early-access days, when `emdash-releases` is installed: it
+	 * sets each scheduled comic's `early_access_at` that long before release.
+	 */
+	earlyAccessDays?: number | undefined;
+	/** The current time, for telling backdated releases from scheduled ones. */
+	now?: Date | undefined;
 }
 
 /** Changes the editor made to a row in the preview. */
@@ -301,6 +310,11 @@ export interface PlannedRow<F> {
 	number: number | null;
 	/** When it's published (past: backdated) or scheduled (future). Null for drafts and "publish now". */
 	releaseAt: Date | null;
+	/**
+	 * When supporters can read it, as `emdash-releases` will set it once the
+	 * comic is scheduled. Null without early access, or when it's published at once.
+	 */
+	earlyAccessAt: Date | null;
 	state: RowState;
 	/** Why the row is skipped or in conflict, or a warning for a new row. */
 	note?: string;
@@ -379,6 +393,7 @@ export function planRows<F extends SourceFile>(
 			slugEdited: override.slug !== undefined,
 			number: null,
 			releaseAt: null,
+			earlyAccessAt: null,
 			state: "new",
 		};
 		const existing = row.slug ? options.existing.get(row.slug) : undefined;
@@ -428,14 +443,24 @@ export function planRows<F extends SourceFile>(
 	});
 
 	// Release times for rows that will be created.
-	if (options.publishing.mode === "schedule") {
-		const { start, cadence, timeZone } = options.publishing;
-		const creating = rows.filter((row) => row.state === "new");
-		const times = releaseTimes(start, cadence, creating.length);
+	const creating = rows.filter((row) => row.state === "new");
+	const { publishing } = options;
+	if (publishing.mode === "schedule") {
+		const times = releaseTimes(publishing.start, publishing.cadence, creating.length);
 		creating.forEach((row, i) => {
 			const time = times[i];
-			row.releaseAt = time ? zonedTimeToUtc(time, timeZone) : null;
+			row.releaseAt = time ? zonedTimeToUtc(time, publishing.timeZone) : null;
 		});
+	} else if (publishing.mode === "slots") {
+		creating.forEach((row, i) => {
+			row.releaseAt = publishing.slots[i] ?? null;
+			if (!row.releaseAt) row.note = [row.note, "Needs a release slot"].filter(Boolean).join(". ");
+		});
+	}
+	const now = options.now ?? new Date();
+	for (const row of creating) {
+		if (row.releaseAt)
+			row.earlyAccessAt = earlyAccessFrom(row.releaseAt, options.earlyAccessDays, now);
 	}
 	return rows;
 }
@@ -443,4 +468,35 @@ export function planRows<F extends SourceFile>(
 /** Whether a release time is due now (published, backdated) rather than scheduled. */
 export function isDue(releaseAt: Date, now: Date = new Date()): boolean {
 	return releaseAt.getTime() <= now.getTime() + 60_000;
+}
+
+const DAY_MS = 86_400_000;
+
+/** The longest early access `emdash-releases` gives: a year. */
+export const MAX_EARLY_ACCESS_DAYS = 366;
+
+/**
+ * A series' `early_access_days` as `emdash-releases` reads it: whole days,
+ * 0 for none, at most a year.
+ */
+export function readEarlyAccessDays(value: unknown): number {
+	const days = typeof value === "string" ? Number(value) : value;
+	if (typeof days !== "number" || !Number.isFinite(days) || days <= 0) return 0;
+	return Math.min(Math.floor(days), MAX_EARLY_ACCESS_DAYS);
+}
+
+/**
+ * When supporters can read a comic scheduled for `releaseAt`: what
+ * `emdash-releases` writes to `early_access_at` when the comic is scheduled
+ * (the release time minus the series' early-access days). Null when the series
+ * has no early access, or when the comic is published straight away.
+ */
+export function earlyAccessFrom(
+	releaseAt: Date,
+	days: number | undefined,
+	now: Date = new Date(),
+): Date | null {
+	const whole = readEarlyAccessDays(days);
+	if (whole === 0 || isDue(releaseAt, now)) return null;
+	return new Date(releaseAt.getTime() - whole * DAY_MS);
 }

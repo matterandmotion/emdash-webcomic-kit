@@ -40,6 +40,18 @@ export interface FakeSiteState {
 	lastHeaders: Headers | null;
 	/** Token the site accepts; requests without it get 401. */
 	token: string;
+	/** emdash-payments' tiers (slugs), when it's installed. */
+	tiers: Array<{ slug: string; name: string; rank: number }>;
+	/** emdash-payments' overview problems. */
+	paymentProblems: string[];
+	/** Registered sign-in providers (`auth/mode`). */
+	authProviders: string[];
+	/** Whether the site can send email (`settings/email`). */
+	emailAvailable: boolean;
+	/** The site's chosen address (`settings/domain`), or null when none is set. */
+	siteOrigin: string | null;
+	/** Whether responses come through Cloudflare (a `cf-ray` header). */
+	cloudflare: boolean;
 }
 
 export interface FakeEntry {
@@ -71,6 +83,14 @@ export const SERIES_SETTINGS_SCHEMA = {
 	reservedSlugs: { type: "string", default: "" },
 };
 
+export const RELEASES_SETTINGS_SCHEMA = {
+	collections: { type: "string", default: "" },
+	seriesField: { type: "string", default: "series" },
+	seriesCollection: { type: "string", default: "series" },
+	defaultTier: { type: "string", default: "" },
+	timeZone: { type: "string", default: "UTC" },
+};
+
 export function createFakeSite(
 	options: { plugins?: string[]; role?: number } = {},
 ): FakeSiteState & { fetch: typeof fetch } {
@@ -97,7 +117,21 @@ export function createFakeSite(
 		log: [],
 		lastHeaders: null,
 		token: "ec_pat_test",
+		tiers: [],
+		paymentProblems: [],
+		authProviders: (options.plugins ?? []).includes("mm-readers") ? ["readers"] : [],
+		emailAvailable: true,
+		siteOrigin: "https://comic.example",
+		cloudflare: false,
 	};
+	if (state.plugins.some((plugin) => plugin.id === "mm-releases")) {
+		state.settings.set("mm-releases", {
+			schema: structuredClone(RELEASES_SETTINGS_SCHEMA),
+			values: Object.fromEntries(
+				Object.entries(RELEASES_SETTINGS_SCHEMA).map(([key, field]) => [key, field.default]),
+			),
+		});
+	}
 	if (state.plugins.some((plugin) => plugin.id === "mm-series")) {
 		state.settings.set("mm-series", {
 			schema: structuredClone(SERIES_SETTINGS_SCHEMA),
@@ -123,6 +157,15 @@ export function createFakeSite(
 		state.lastHeaders = headers;
 		const path = url.pathname.replace(/^\/_emdash\/api\//, "");
 		state.log.push(`${method} ${path}`);
+		// Public, like EmDash's: no sign-in needed.
+		if (path === "health" && method === "GET") {
+			return new Response(JSON.stringify({ success: true, data: { product: "emdash" } }), {
+				headers: {
+					"Content-Type": "application/json",
+					...(state.cloudflare ? { "cf-ray": "8f0000000000abcd-LHR" } : {}),
+				},
+			});
+		}
 		if (headers.get("Authorization") !== `Bearer ${state.token}`) {
 			return fail(401, "UNAUTHORIZED", "Authentication required");
 		}
@@ -218,6 +261,31 @@ export function createFakeSite(
 		}
 
 		if (path === "auth/me") return ok(state.user);
+		if (path === "auth/mode") {
+			return ok({
+				authMode: "passkey",
+				providers: state.authProviders.map((id) => ({ id, label: id })),
+			});
+		}
+		if (path === "settings/domain" && method === "GET") {
+			return ok({ configuredUrl: state.siteOrigin, siteOrigin: state.siteOrigin });
+		}
+		if (path === "settings/email" && method === "GET") {
+			return ok({ available: state.emailAvailable, providers: [] });
+		}
+		if (parts[0] === "plugins" && parts[1] === "mm-payments" && method === "POST") {
+			if (!state.plugins.some((plugin) => plugin.id === "mm-payments")) {
+				return fail(404, "NOT_FOUND", "Plugin not found");
+			}
+			const route = parts.slice(2).join("/");
+			if (route === "tiers/list") return ok({ tiers: state.tiers });
+			if (route === "overview") return ok({ problems: state.paymentProblems, tiers: state.tiers });
+			if (route === "tiers/save") {
+				const tier = { slug: String(body.slug), name: String(body.name), rank: Number(body.rank) };
+				state.tiers = [...state.tiers.filter((t) => t.slug !== tier.slug), tier];
+				return ok({ ok: true, tier });
+			}
+		}
 		if (path === "admin/plugins") return ok({ items: state.plugins });
 		if (parts[0] === "admin" && parts[1] === "plugins" && parts[3] === "settings") {
 			const settings = state.settings.get(parts[2] ?? "");

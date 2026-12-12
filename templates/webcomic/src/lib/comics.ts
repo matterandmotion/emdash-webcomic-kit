@@ -40,6 +40,10 @@ export interface ComicData {
 	thumbnail?: unknown;
 	buy_print_url?: string;
 	buy_original_url?: string;
+	/** Release profile (emdash-releases). */
+	early_access_at?: string | null;
+	access_tier?: string | null;
+	members_only?: boolean | null;
 	publishedAt?: string | Date | null;
 }
 
@@ -51,6 +55,11 @@ export interface SeriesData {
 	series_status?: string;
 	cover?: unknown;
 	reading_direction?: "ltr" | "rtl" | "vertical";
+	/** Release profile (emdash-releases). */
+	early_access_days?: number | null;
+	early_access_tier?: string | null;
+	release_schedule?: string | null;
+	on_hiatus?: boolean | null;
 }
 
 export interface ChapterData {
@@ -61,12 +70,17 @@ export interface ChapterData {
 	summary?: string;
 }
 
+/**
+ * A comic's address. Both parts are encoded, so a slug or series that holds a
+ * `/`, `\` or control character can never turn the path into another site's
+ * address (`//evil.example/…`).
+ */
 export function comicPath(comic: Pick<ComicData, "series" | "slug">): string {
-	return `/${comic.series}/${comic.slug}`;
+	return `/${encodeURIComponent(comic.series)}/${encodeURIComponent(comic.slug)}`;
 }
 
 export function seriesPath(series: string): string {
-	return `/${series}`;
+	return `/${encodeURIComponent(series)}`;
 }
 
 /** First, previous, next and latest comics in the same series. */

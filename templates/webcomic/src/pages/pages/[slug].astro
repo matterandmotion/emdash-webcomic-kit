@@ -2,6 +2,7 @@
 import { decodeSlug, getEmDashEntry, getSeoMeta, getSiteSettings } from "emdash";
 import { PortableText } from "emdash/ui";
 import Base from "../../layouts/Base.astro";
+import { cachePublic } from "../../lib/cache";
 import { resolveBlogSiteIdentity } from "../../utils/site-identity";
 import "../../styles/prose.css";
 
@@ -18,6 +19,7 @@ if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
 if (!page) {
 	return Astro.rewrite("/404");
 }
+cachePublic(Astro, "entry");
 const { siteTitle } = resolveBlogSiteIdentity(await getSiteSettings());
 const seo = getSeoMeta(page, {
 	siteTitle,

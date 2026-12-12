@@ -12,6 +12,12 @@
 	"exports": { "EmDashRoom": { "type": "durable-object", "storage": "sqlite" } },
 	// Sandboxed plugins need Worker Loader (Workers Paid).
 	"worker_loaders": [{ "binding": "LOADER" }],
+	// Every minute: EmDash's scheduled tasks (scheduled comics, email updates,
+	// and, every five minutes, supporter early-access emails).
 	"triggers": { "crons": ["* * * * *"] },
+	// Your site's address. EmDash needs it when the site is built (images are
+	// only resized when it knows it), and links in emails, supporter emails'
+	// included, use it. Uncomment and fill in:
+	// "vars": { "EMDASH_SITE_URL": "https://mycomic.example" },
 	"observability": { "enabled": true }
 }

@@ -1,10 +1,12 @@
 import { type Change, type Conflict, planSchema, planSettings, planTaxonomies } from "./plan.js";
+import { RELEASES_PLUGIN_ID } from "./releases.js";
 import {
 	DEFAULT_KIT,
 	desiredSchema,
 	desiredTaxonomies,
 	KIT_PLUGINS,
 	type KitOptions,
+	reservedRoutes,
 	settingRules,
 } from "./requirements.js";
 import {
@@ -88,6 +90,10 @@ export async function readSiteState(
 }
 
 export interface SitePlan {
+	/** Whether the site installs emdash-releases, so the release profile is planned too. */
+	releases: boolean;
+	/** Top-level paths no series may take: the site's own and its plugins'. */
+	reserved: string[];
 	schema: Part<{ changes: Change[]; conflicts: Conflict[] }>;
 	taxonomies: Part<Change[]>;
 	settings: Map<string, Part<Change[]>>;
@@ -98,13 +104,18 @@ export function planSite(
 	routes: readonly string[],
 	kit: KitOptions = DEFAULT_KIT,
 ): SitePlan {
+	// Installed is enough: a disabled plugin still needs its fields once it's enabled.
+	const releases =
+		state.plugins.ok && state.plugins.value.some((plugin) => plugin.id === RELEASES_PLUGIN_ID);
+	const desired = desiredSchema(kit, { releases });
 	const schema: SitePlan["schema"] = state.collections.ok
-		? { ok: true, value: planSchema(desiredSchema(kit), [...state.collections.value.values()]) }
+		? { ok: true, value: planSchema(desired, [...state.collections.value.values()]) }
 		: state.collections;
 	const taxonomies: SitePlan["taxonomies"] = state.taxonomies.ok
 		? { ok: true, value: planTaxonomies(desiredTaxonomies(kit), state.taxonomies.value) }
 		: state.taxonomies;
-	const rules = settingRules(routes, kit);
+	const reserved = reservedRoutes(routes, installedPlugins(state));
+	const rules = settingRules(reserved, kit);
 	const settings = new Map<string, Part<Change[]>>();
 	for (const [plugin, current] of state.settings) {
 		settings.set(
@@ -112,7 +123,12 @@ export function planSite(
 			current.ok ? { ok: true, value: planSettings(rules, plugin, current.value) } : current,
 		);
 	}
-	return { schema, taxonomies, settings };
+	return { releases, reserved, schema, taxonomies, settings };
+}
+
+/** Every plugin installed on the site, enabled or not. */
+export function installedPlugins(state: SiteState): Set<string> {
+	return new Set(state.plugins.ok ? state.plugins.value.map((plugin) => plugin.id) : []);
 }
 
 /** The kit plugins installed and active on the site. */

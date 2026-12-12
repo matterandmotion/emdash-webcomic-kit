@@ -5,8 +5,9 @@ Setup checks, migrations and importers for webcomic sites on [EmDash CMS](https:
 - `emdash-webcomic doctor` checks that a site is set up the way the kit's packages expect.
 - `emdash-webcomic migrate` adds what they need: fields, taxonomies, plugin settings and a database index. It never deletes, renames or retypes anything.
 - `emdash-webcomic import wordpress` brings comics over from a WordPress site running Comic Easel, ComicPost, Toocheke or Manga+Press.
+- `emdash-webcomic import tapas` brings a series over from Tapas, which closes on 31 March 2027.
 
-> **Status: pre-release (0.x).** A Tapas importer comes next.
+> **Status: pre-release (0.x).** Commands and options may change between minor versions.
 
 ## Install
 
@@ -36,14 +37,21 @@ Reads the site and reports each check as passed (✓), to look at (!), failed (�
 | Check | What it looks at |
 |---|---|
 | Project | The folder is an Astro project with EmDash 1.6.0 or later |
+| Reader guard | When the project installs `emdash-readers`: `src/middleware.ts` imports `readerGuard` from `@matterandmotion/emdash-readers/middleware` and calls it. Without it, reader accounts (Subscribers) can list the whole media library, images of unreleased comics included, so this check fails |
 | Cloudflare config | When there's a `wrangler.jsonc`: D1 bound as `DB` with a `database_id`, R2 bound as `MEDIA`, a cron trigger (for scheduled comics and queued emails), and `EMDASH_SITE_URL` (EmDash needs the site's address when the site is built, or Cloudflare doesn't resize images; the webcomic template reads it from `vars`) |
 | Site | It can reach the site and sign in, and as whom |
-| Plugins | `mm-comics` is active (required), and `mm-series` (recommended), `mm-notify` and `mm-engagement` |
+| Plugins | `mm-comics` is active (required), and `mm-series` (recommended), `mm-notify`, `mm-engagement`, `mm-releases`, `mm-payments`, `mm-readers`, `mm-bookmarks` and `mm-supporter-emails` |
 | Content model | The collections and fields the packages declare, including which must be indexed or searchable |
+| Release fields | When `emdash-releases` is installed: its release profile, on comics (`early_access_at`, `access_tier`, `members_only`) and on series (`early_access_days`, `early_access_tier`, `release_schedule`, `on_hiatus`, `hiatus_until`, `hiatus_note`) |
 | Taxonomies | Characters, locations, comic tags and content warnings exist and apply to comics |
 | Plugin settings | The settings `migrate` would set (below) |
-| Series addresses | No series has the same slug as one of the site's own top-level pages (series live at `/<series>`) |
-| Navigation index | The composite index behind first/previous/next/latest links |
+| Reader sign-in | When `emdash-readers` is installed: its sign-in provider is registered (`authProviders`), and the site can send email, which sign-in links need |
+| Account deletion | When readers' `purgeTargets` (in `astro.config`) lists `mm-payments`: it comes last. Deleting an account runs the targets in order and stops at the first that fails, and payments cancels the reader's Stripe subscriptions, which can't be undone, so a target after it that failed would leave the account with its membership gone. Warns otherwise |
+| Sign-in limits | When the project installs `emdash-readers` and the site isn't local: either the site answers through Cloudflare (EmDash reads visitors' addresses from Cloudflare's headers), or `astro.config` sets `trustedProxyHeaders`, or doctor's own environment has `EMDASH_TRUSTED_PROXY_HEADERS`. Otherwise it warns: a Node server that isn't told which proxy header to trust can't tell readers' networks apart, so only the per-address limit and the site-wide cap stop a script from using up sign-in emails. doctor can't see the server's environment: run it with the same variable set |
+| Early access | When `emdash-releases` or `emdash-payments` is installed: both are, with `emdash-readers`, since readers sign in and payments decides who reads early; every tier a series' early access asks for (`early_access_tier`, or releases' `defaultTier`) exists in payments; and the setup problems payments lists for an administrator, such as a missing key or a tier nobody can get yet. It never reads a key |
+| Supporter emails | When the site has `emdash-notify`'s supporter-email task (`supporterEmails()`, plugin `mm-supporter-emails`): `emdash-releases`, `emdash-payments` and `emdash-notify` are installed too, and the site has an address (`EMDASH_SITE_URL`, or the Site URL in Settings → General) for the links in the emails. Without one they go to the address the site was set up at, if EmDash recorded one, or aren't sent |
+| Series addresses | No series has the same slug as one of the site's own top-level pages, or a page a plugin adds (series live at `/<series>`) |
+| Navigation index | The composite index behind first/previous/next/latest links. While it exists, deleting the comics' `series` or `number` field fails (SQLite won't drop an indexed column); the check says how to drop the index first |
 
 It exits with 1 when a check fails.
 
@@ -67,11 +75,15 @@ Make these 3 changes to http://localhost:4321? [y/N]
 
 What it changes:
 
-- **Content model.** The collections and fields declared by `@matterandmotion/emdash-comics/profile` and `@matterandmotion/emdash-series/profile`: it creates missing collections and fields, and makes fields indexed or searchable where the packages need it. A field of the wrong type is reported and left for you to fix in the admin.
+- **Content model.** The collections and fields declared by `@matterandmotion/emdash-comics/profile` and `@matterandmotion/emdash-series/profile`, and, when the site installs `emdash-releases`, its release profile: it creates missing collections and fields, and makes fields indexed or searchable where the packages need it. A field of the wrong type is reported and left for you to fix in the admin.
 - **Taxonomies.** Creates the comic taxonomies, or adds comics to an existing one.
 - **Plugin settings**, for installed plugins only. A setting is filled in only when it's still at its default, so your own choices are kept:
-  - `mm-series`: structured data as ComicSeries and ComicIssue (`schemaProfile`), the series collection, and `reservedSlugs`, to which it adds every top-level path the site serves (from `src/pages` and `public`, plus `_emdash`) so a series can't take one.
+  - `mm-series`: structured data as ComicSeries and ComicIssue (`schemaProfile`), the series collection, and `reservedSlugs`, to which it adds every top-level path the site serves (from `src/pages` and `public`, plus `_emdash`) and the ones its plugins add (`account`, `sign-in` and `sign-out` with `emdash-readers`, `early` with `emdash-releases`), so a series can't take one.
   - `mm-notify`: announce new comics (`collections`).
+  - `mm-releases`: the series collection (`seriesCollection`).
+- **Supporter tiers.** When the site installs `emdash-payments` and `emdash-releases` and payments has no tiers yet, it creates each tier that a series' early access asks for (the template's seed asks for `supporter`), with no price, ranked 1, 2, … in alphabetical order. Nobody can get one until you add its Stripe price or Patreon tier in payments, but early access then works without renaming anything. Check the ranks in **Payments → Tiers**: a reader's best tier opens everything ranked at or below it.
+
+  Once payments has tiers, `migrate` creates no more: a new tier at any rank would open its comics to some of your existing supporters (everyone whose tier ranks at or above it) or shut others out, so only you can place it. It lists each missing tier under "To do by hand" instead, and `doctor` keeps warning until you add it in **Payments → Tiers**.
 - **Navigation index.** EmDash indexes fields one at a time, which can't answer "the next comic in this series" without scanning. This index on `(series, number, id)` does. EmDash's API has no way to create it, so the CLI writes it to the database directly:
   - **Node:** the site's SQLite file, `$EMDASH_DATA_DIR/data.db` by default for a local site, or `--database <file>`.
   - **Cloudflare:** the D1 database bound as `DB` in `wrangler.jsonc`, through the project's `wrangler` (`wrangler d1 execute --remote`), or `--d1 <name>`. Add `--local` for wrangler's local copy.

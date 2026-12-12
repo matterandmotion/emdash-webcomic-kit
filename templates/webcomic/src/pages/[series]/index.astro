@@ -1,9 +1,15 @@
 ---
 // A series: synopsis, ways to follow it, then its comics grouped by chapter.
+// The follow button and "continue reading" load in the browser
+// (emdash-bookmarks), so the page stays cached and the same for everyone.
 import { decodeSlug } from "emdash";
 import { PortableText } from "emdash/ui";
+import ContinueReading from "../../components/ContinueReading.astro";
+import ReaderTools from "../../components/ReaderTools.astro";
+import ReleaseStatus from "../../components/ReleaseStatus.astro";
 import SeriesNav from "../../components/SeriesNav.astro";
 import Base from "../../layouts/Base.astro";
+import { cachePublic } from "../../lib/cache";
 import { comicPath, getChapters, getSeries, getSeriesComics } from "../../lib/comics";
 
 const slug = decodeSlug(Astro.params.series);
@@ -21,6 +27,7 @@ if (Astro.cache?.enabled) {
 	Astro.cache.set(chaptersHint);
 	Astro.cache.set(comicsHint);
 }
+cachePublic(Astro, "listing");
 const groups = chapters
 	.map((chapter) => ({ chapter, comics: comics.filter((c) => c.chapter === chapter.slug) }))
 	.filter((group) => group.comics.length > 0);
@@ -36,10 +43,15 @@ const unchaptered = comics.filter((c) => !chapters.some((chapter) => chapter.slu
 		<SeriesNav current={slug} />
 		<h1>{series.title}</h1>
 		{series.synopsis ? <PortableText value={series.synopsis as never} /> : null}
+		<ReleaseStatus series={slug} earlyAccessDays={series.early_access_days} />
 		<p class="follow" data-testid="series-follow">
 			Follow {series.title}: <a href={`/subscribe?series=${encodeURIComponent(slug)}`}>by email</a> ·
 			<a href={`/${slug}/feed.xml`}>RSS feed</a>
 		</p>
+		<div class="series-tools">
+			<ReaderTools series={slug} seriesTitle={series.title} />
+		</div>
+		<ContinueReading series={slug} />
 		{
 			groups.map(({ chapter, comics }) => (
 				<section>
@@ -47,7 +59,7 @@ const unchaptered = comics.filter((c) => !chapters.some((chapter) => chapter.slu
 					<ol data-testid="chapter-comics">
 						{comics.map((comic) => (
 							<li value={comic.number}>
-								<a href={comicPath(comic)}>{comic.title}</a>
+								<a href={comicPath(comic)} data-comic-id={comic.id}>{comic.title}</a>
 							</li>
 						))}
 					</ol>
@@ -59,7 +71,7 @@ const unchaptered = comics.filter((c) => !chapters.some((chapter) => chapter.slu
 				<ol>
 					{unchaptered.map((comic) => (
 						<li value={comic.number}>
-							<a href={comicPath(comic)}>{comic.title}</a>
+							<a href={comicPath(comic)} data-comic-id={comic.id}>{comic.title}</a>
 						</li>
 					))}
 				</ol>
@@ -72,5 +84,9 @@ const unchaptered = comics.filter((c) => !chapters.some((chapter) => chapter.slu
 	.follow {
 		color: var(--color-muted);
 		font-size: var(--font-size-sm);
+	}
+
+	.series-tools :global(.reader-tools) {
+		justify-content: flex-start;
 	}
 </style>
