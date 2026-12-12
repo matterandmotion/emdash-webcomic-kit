@@ -11,6 +11,7 @@ When a workaround is added or retired, update this page in the same commit.
 3. Go through each item below and make the changes it calls for before merging, not after.
 4. If the update changes something the shared packages rely on, check `emdash-plugins` too (its `docs/architecture.md` §2 lists the facts P1–P25 they're built on).
 5. Locally, run `doctor`, `migrate --dry-run`, `migrate` and a fixture import against an `astro dev` site (section 3), and build the template for Cloudflare (`EMDASH_TARGET=cloudflare astro build`), which CI doesn't do.
+6. Set `@cloudflare/kumo` in `packages/comics/package.json` (peer and dev dependency) to the exact version the new `@emdash-cms/admin` pins (`npm view @emdash-cms/admin@<version> dependencies`). Renovate leaves Kumo alone, because a different version breaks npm installs of the template (CI's `template-copy` job catches it). A change to the peer range needs a patch changeset for comics.
 
 ## 1. Comments written straight to the database (`emdash-webcomic import`)
 

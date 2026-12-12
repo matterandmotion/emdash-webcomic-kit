@@ -18,6 +18,11 @@
 			]
 		},
 		{
+			"description": "Kumo must stay at the exact version @emdash-cms/admin pins (comics' widgets are bundled with the admin's Kumo, and npm refuses a different one), so update it by hand with EmDash (docs/emdash-upgrades.md)",
+			"matchPackageNames": ["@cloudflare/kumo"],
+			"enabled": false
+		},
+		{
 			"description": "Peer ranges state the oldest supported version, so never raise them for an update they already allow; a new major still widens them. (The EmDash peer ranges stay ^1.6.0 until after the first release.)",
 			"matchDepTypes": ["peerDependencies"],
 			"rangeStrategy": "widen"
