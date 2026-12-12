@@ -5,11 +5,11 @@ import type { CollectionDefinition, FieldDefinition } from "@matterandmotion/emd
  * `migrate` on sites that install it.
  *
  * A copy of `releaseProfile()` from `@matterandmotion/emdash-releases/profile`,
- * because that package isn't on npm yet and a published CLI can't depend on
- * it. `test/releases.test.ts` compares this copy with the real profile from
- * the template's vendored tarball, so the two can't drift apart. Once
- * emdash-releases is published, depend on it and import `releaseProfile()`, as
- * `requirements.ts` does for the serial profile, and delete this file.
+ * made while that package wasn't on npm. `test/releases.test.ts` compares this
+ * copy with the published profile (a dev dependency), so the two can't drift
+ * apart. Now that emdash-releases is published, the CLI could depend on it and
+ * import `releaseProfile()`, as `requirements.ts` does for the serial profile,
+ * and delete this file.
  */
 
 export const RELEASES_PLUGIN_ID = "mm-releases";

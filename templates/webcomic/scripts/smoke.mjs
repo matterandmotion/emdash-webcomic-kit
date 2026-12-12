@@ -84,7 +84,7 @@ const checks = [
 		/"previous":\{[^}]*"number":1/,
 	],
 	["/_emdash/api/plugins/mm-engagement/counts?collection=comics&ids=none", 200, /"counts"/],
-	// emdash-releases (vendored): the seed gives The Lighthouse a release schedule.
+	// emdash-releases: the seed gives The Lighthouse a release schedule.
 	[
 		"/_emdash/api/plugins/mm-releases/status?series=the-lighthouse",
 		200,
@@ -92,8 +92,8 @@ const checks = [
 	],
 	["/no-such-series", 404, null],
 	["/_emdash/api/content/comics", 401, null],
-	// emdash-releases + emdash-payments + emdash-readers (vendored): early
-	// access, the reader pages and the reader guard; see smoke-early.mjs.
+	// emdash-releases + emdash-payments + emdash-readers: early access, the
+	// reader pages and the reader guard; see smoke-early.mjs.
 	["/early", 200, /data-testid="early-index-sign-in"/],
 	["/sign-in", 200, /data-readers="email-not-configured"/],
 	// emdash-payments' pages (see smoke-support.mjs).

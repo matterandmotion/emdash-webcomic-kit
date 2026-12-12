@@ -1,7 +1,6 @@
-// The CLI keeps its own copy of the release profile, because emdash-releases
-// isn't on npm yet. These tests compare the copy with `releaseProfile()` from
-// the package itself, installed from the template's vendored tarball (a dev
-// dependency), so a change to the profile fails here until the copy follows.
+// The CLI keeps its own copy of the release profile (src/releases.ts). These
+// tests compare the copy with `releaseProfile()` from the published package (a
+// dev dependency), so a change to the profile fails here until the copy follows.
 import {
 	INSTALLMENT_FIELDS,
 	releaseProfile,

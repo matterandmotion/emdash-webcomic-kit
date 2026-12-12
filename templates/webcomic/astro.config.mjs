@@ -132,9 +132,6 @@ export default defineConfig({
 	// - emdash-bookmarks: readers' bookmarks, reading progress and follows.
 	// - emdash-readers (native): the reader-sign-in settings, with its sign-in
 	//   provider below.
-	// releases, payments, readers and bookmarks aren't on npm yet, and notify's
-	// supporter emails aren't released: the template installs them from vendor/
-	// (see docs/architecture.md §7).
 	// `emdash-webcomic migrate` fills in the settings these plugins need.
 	integrations: [
 		react(),

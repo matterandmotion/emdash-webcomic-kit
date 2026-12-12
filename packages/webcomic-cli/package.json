@@ -54,7 +54,7 @@
 		"sharp": "^0.35.0"
 	},
 	"devDependencies": {
-		"@matterandmotion/emdash-releases": "file:../../templates/webcomic/vendor/matterandmotion-emdash-releases.tgz",
+		"@matterandmotion/emdash-releases": "^0.1.0",
 		"@types/sax": "^1.2.7"
 	}
 }
