@@ -1,6 +1,6 @@
 {
 	"name": "@matterandmotion/emdash-webcomic-cli",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"description": "Setup checks, schema migrations and importers for webcomic sites on EmDash CMS, from the EmDash Webcomic Kit.",
 	"license": "MIT",
 	"type": "module",
