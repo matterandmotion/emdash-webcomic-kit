@@ -62,8 +62,8 @@
 	"devDependencies": {
 		"@cloudflare/kumo": "2.19.0",
 		"@emdash-cms/admin": "1.7.0",
-		"@types/react": "^19",
-		"astro": "7.4.13",
+		"@types/react": "^19.3.3",
+		"astro": "7.5.0",
 		"emdash": "1.7.0",
 		"react": "19.3.1"
 	}
