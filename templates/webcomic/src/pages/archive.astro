@@ -22,7 +22,7 @@ const archive = await Promise.all(
 		<h1>Archive</h1>
 		{
 			archive.map(({ series, comics }) => (
-				<section data-testid="archive-comics">
+				<section class="archive-series" data-testid="archive-comics">
 					<h2>
 						<a href={seriesPath(series.slug)}>{series.title}</a>
 					</h2>
@@ -39,3 +39,13 @@ const archive = await Promise.all(
 		}
 	</main>
 </Base>
+
+<style>
+	.archive-series {
+		margin-block-start: var(--spacing-8);
+	}
+
+	.archive-series h2 {
+		margin-block-end: var(--spacing-4);
+	}
+</style>
