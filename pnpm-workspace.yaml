@@ -17,7 +17,7 @@ minimumReleaseAgeExclude:
   - "@matterandmotion/emdash-engagement@0.1.1"
   - "@matterandmotion/emdash-notify@0.3.0"
   - "@matterandmotion/emdash-releases@0.1.0"
-  - "@matterandmotion/emdash-payments@0.1.0"
+  - "@matterandmotion/emdash-payments@0.1.1"
   - "@matterandmotion/emdash-readers@0.1.0"
   - "@matterandmotion/emdash-bookmarks@0.1.0"
 
