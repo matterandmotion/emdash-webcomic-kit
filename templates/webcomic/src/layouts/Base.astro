@@ -756,6 +756,15 @@ const year = new Date().getFullYear();
 					padding-inline: var(--frame-padding);
 				}
 
+				/* A page that is one frame (archive, a series, email updates) */
+				main.frame {
+					padding-block: var(--spacing-8) var(--spacing-16);
+				}
+
+				main.frame > h1 + p {
+					margin-block-start: var(--spacing-2);
+				}
+
 				/* A full-bleed horizontal section, ruled off with a hairline */
 				.band {
 					position: relative;
