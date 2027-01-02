@@ -48,7 +48,7 @@
 		"@matterandmotion/emdash-comics": "workspace:^",
 		"@matterandmotion/emdash-plugin-toolkit": "^0.1.0",
 		"@matterandmotion/emdash-series": "^0.1.1",
-		"sax": "^1.6.1"
+		"sax": "^1.8.1"
 	},
 	"optionalDependencies": {
 		"sharp": "^0.35.6"
